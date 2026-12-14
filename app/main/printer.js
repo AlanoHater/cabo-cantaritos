@@ -22,6 +22,12 @@ function imprimirUno(html, deviceName) {
   });
 }
 
+// Un ticket. Sin deviceName se niega: Electron mandaría a la impresora predeterminada.
+export function printOneTicket(ticket, deviceName) {
+  if (!deviceName) return Promise.reject(new Error('sin_impresora'));
+  return imprimirUno(renderTicketHtml(ticket), deviceName);
+}
+
 // printTickets(tickets, { deviceName }) -> { results, ms }
 // ms = tiempo desde la llamada hasta que el driver aceptó el PRIMER ticket.
 // (El tiempo hasta que sale papel se cronometra a mano en el spike.)
