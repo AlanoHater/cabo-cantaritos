@@ -7,7 +7,7 @@
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test \"domain/**/*.test.js\"",
+    "test": "node --test \"domain/**/*.test.js\" \"store/**/*.test.js\" \"service/**/*.test.js\"",
     "e2e": "playwright test",
     "spike": "electron main/print-spike.js"
   },
