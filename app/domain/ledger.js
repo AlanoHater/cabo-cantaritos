@@ -5,8 +5,12 @@
 // La hora siempre llega en el comando y viaja en el evento. Los IDs de evento son `${commandId}:${n}`.
 
 export function initialState(folioStart) {
-  return { version: 0, nextFolio: folioStart, accounts: new Map(), corteCerrado: false, seen: new Set() };
+  return { version: 0, nextFolio: folioStart, accounts: new Map(), corteCerrado: false, seen: new Set(), last: null };
 }
+
+// Solo estos eventos se pueden deshacer. Un envío no: el papel ya salió
+// (para eso existirá "Cancelar producto" en la fase 4).
+const DESHACIBLES = new Set(['AccountPaid']);
 
 const folioTxt = (n) => String(n).padStart(4, '0');
 
@@ -57,6 +61,16 @@ export function decide(state, cmd) {
       for (const a of state.accounts.values()) if (a.estado === 'abierta') return { error: 'cuentas_abiertas' };
       return { events: eventos(state, cmd, [{ type: 'CorteClosed' }]) };
     }
+    case 'Undo': {
+      // Válido solo si nada pasó desde el comando que se deshace (QA #1, #2, #12).
+      const { token } = cmd;
+      const last = state.last;
+      const mismos = last !== null && token.eventIds.length === last.events.length &&
+        token.eventIds.every((id, i) => id === last.events[i].id);
+      if (state.version !== token.version || !mismos) return { error: 'stale_undo' };
+      if (!last.events.every((e) => DESHACIBLES.has(e.type))) return { error: 'no_deshacible' };
+      return { events: eventos(state, cmd, [{ type: 'Undone', reverts: last.events }]) };
+    }
     default:
       return { error: 'comando_desconocido' };
   }
@@ -65,6 +79,10 @@ export function decide(state, cmd) {
 // apply no muta: copia solo lo que toca (Map de cuentas, la cuenta, el Set de comandos vistos).
 export function apply(state, ev) {
   const s = { ...state, version: ev.version, seen: new Set(state.seen).add(ev.commandId) };
+  // `last` guarda los eventos del último comando: es lo único que Undo puede revertir.
+  s.last = state.last && state.last.commandId === ev.commandId
+    ? { commandId: ev.commandId, events: [...state.last.events, ev] }
+    : { commandId: ev.commandId, events: [ev] };
   switch (ev.type) {
     case 'AccountOpened':
       s.accounts = new Map(state.accounts).set(ev.folio, {
@@ -86,6 +104,16 @@ export function apply(state, ev) {
     case 'CorteClosed':
       s.corteCerrado = true;
       return s;
+    case 'Undone': {
+      s.accounts = new Map(state.accounts);
+      for (const r of ev.reverts) {
+        if (r.type === 'AccountPaid') {
+          const { method, paidAt, ...a } = s.accounts.get(r.folio);
+          s.accounts.set(r.folio, { ...a, estado: 'abierta' });
+        }
+      }
+      return s;
+    }
     default:
       throw new Error(`Evento desconocido: ${ev.type}`);
   }
