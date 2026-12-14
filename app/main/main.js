@@ -84,15 +84,13 @@ app.whenReady().then(async function () {
   if (!unica) return;   // la otra instancia ya tiene la base abierta
   fs.mkdirSync(cfg.dataDir, { recursive: true });
   const store = openStore(path.join(cfg.dataDir, 'cabo.sqlite'));
-  const svc = createPosService({
-    store, printOne, clock: () => relojLocal(),
-    catalogMap: byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }))
-  });
+  const catalogo = buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU });
+  const svc = createPosService({ store, printOne, clock: () => relojLocal(), catalogMap: byId(catalogo) });
   svc.boot();
   respaldar(store);
 
   ipcMain.handle('pos:boot', function () {
-    return { state: estadoParaUI(svc.state()), pendientes: svc.pendientes() };
+    return { state: estadoParaUI(svc.state()), pendientes: svc.pendientes(), catalog: catalogo };
   });
   ipcMain.handle('pos:state', function () { return estadoParaUI(svc.state()); });
   ipcMain.handle('pos:execute', async function (_e, cmd) {
@@ -101,6 +99,7 @@ app.whenReady().then(async function () {
     return r;
   });
   ipcMain.handle('pos:retry', function (_e, jobId) { return svc.retryJob(jobId); });
+  ipcMain.handle('pos:resolve', function (_e, jobId) { return svc.resolveJob(jobId); });
   ipcMain.handle('pos:openTurno', function () { return svc.openTurno(); });
 
   ventana = crearVentana();

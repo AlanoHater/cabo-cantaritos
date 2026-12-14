@@ -16,7 +16,10 @@ const folioTxt = (n) => String(n).padStart(4, '0');
 
 function etiqueta(target) {
   if (target.kind === 'mesa') return `Mesa ${target.n}`;
-  if (target.kind === 'llevar') return `Para llevar · ${target.name}`;
+  if (target.kind === 'llevar') {
+    const nombre = String(target.name || '').trim();
+    return nombre ? `Para llevar · ${nombre}` : 'Para llevar';
+  }
   return target.name;
 }
 

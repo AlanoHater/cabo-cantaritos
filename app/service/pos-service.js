@@ -99,6 +99,14 @@ export function createPosService({
       });
     },
 
+    // "Ya salió": la persona revisó el papel. El ticket deja de pedir atención.
+    resolveJob(jobId) {
+      listo();
+      if (!jobs.getJob(jobId)) return { error: 'ticket_inexistente' };
+      jobs.updateJob(jobId, 'resuelto');
+      return jobs.getJob(jobId);
+    },
+
     state() { listo(); return state; },
 
     // Tickets por atender en este momento (para la UI tras recargar, no solo al arrancar).

@@ -169,3 +169,15 @@ test('pendientes() refleja lo que falló después del arranque', async () => {
   assert.deepEqual(svc.pendientes().map((j) => [j.id, j.estado]), [['c1:cocina', 'fallido']]);
   store.close();
 });
+
+test('resolveJob saca el ticket de pendientes', async () => {
+  const imp = impresora(); imp.fallar.add('cocina');
+  const { store, svc } = servicio(tmpFile(), imp); svc.boot();
+  await svc.execute(send('c1'));
+  assert.deepEqual(svc.pendientes().map((j) => j.id), ['c1:cocina']);
+  const j = svc.resolveJob('c1:cocina');
+  assert.equal(j.estado, 'resuelto');
+  assert.deepEqual(svc.pendientes(), []);
+  assert.deepEqual(svc.resolveJob('nada'), { error: 'ticket_inexistente' });
+  store.close();
+});

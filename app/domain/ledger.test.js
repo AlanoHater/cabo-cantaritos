@@ -127,3 +127,12 @@ test('líneas con cantidad o notas inválidas se rechazan', () => {
   const d = { ...D5, lines: [{ id: 1, pid: 'P-011', qty: 1, notes: 'sin sal' }] };
   assert.deepEqual(decide(initialState(48), { type: 'SendDraft', commandId: 'x', draft: d, at: T0 }), { error: 'linea_invalida' });
 });
+
+test('etiqueta: para llevar sin nombre no deja el separador', () => {
+  const sin = setTarget(addItem(emptyDraft('Ana'), 'P-001', M), { kind: 'llevar', name: '' });
+  const con = setTarget(addItem(emptyDraft('Ana'), 'P-001', M), { kind: 'llevar', name: ' Sra. López ' });
+  const a = decide(initialState(1), { type: 'SendDraft', commandId: 'l1', draft: sin, at: T0 }).events[0];
+  const b = decide(initialState(1), { type: 'SendDraft', commandId: 'l2', draft: con, at: T0 }).events[0];
+  assert.equal(a.label, 'Para llevar');
+  assert.equal(b.label, 'Para llevar · Sra. López');
+});
