@@ -100,17 +100,24 @@ export function decide(state, cmd, ctx = {}) {
 // eventos de un comando en una sola transacción (si no, un apagón entre AccountOpened e
 // ItemsSent dejaría una cuenta sin artículos y el reintento se tomaría como duplicado).
 export function apply(state, ev) {
+  return aplicar(state, ev, false);
+}
+
+// mut = true solo dentro de replay: ahí el Map y el Set son propios y se modifican en el lugar
+// (sin copiar en cada evento, un día de 5000 comandos tardaba ~3 s en arrancar). El resultado es idéntico.
+function aplicar(state, ev, mut) {
+  const cuentas = () => (mut ? state.accounts : new Map(state.accounts));
   if (ev.version !== state.version + 1) {
     throw new Error(`Registro inconsistente: versión ${ev.version} tras ${state.version} (evento ${ev.id})`);
   }
-  const s = { ...state, version: ev.version, seen: new Set(state.seen).add(ev.commandId) };
+  const s = { ...state, version: ev.version, seen: (mut ? state.seen : new Set(state.seen)).add(ev.commandId) };
   // `last` guarda los eventos del último comando: es lo único que Undo puede revertir.
   s.last = state.last && state.last.commandId === ev.commandId
     ? { commandId: ev.commandId, events: [...state.last.events, ev] }
     : { commandId: ev.commandId, events: [ev] };
   switch (ev.type) {
     case 'AccountOpened':
-      s.accounts = new Map(state.accounts).set(ev.folio, {
+      s.accounts = cuentas().set(ev.folio, {
         folio: ev.folio, label: ev.label, mesero: ev.mesero, openedAt: ev.at, estado: 'abierta', lines: []
       });
       s.nextFolio = Number(ev.folio) + 1;
@@ -118,19 +125,19 @@ export function apply(state, ev) {
     case 'ItemsSent': {
       const a = state.accounts.get(ev.folio);
       const nuevas = ev.lines.map((l) => ({ id: `${ev.id}/${l.draftLineId}`, pid: l.pid, qty: l.qty, notes: l.notes, name: l.name, priceCents: l.priceCents }));
-      s.accounts = new Map(state.accounts).set(ev.folio, { ...a, lines: [...a.lines, ...nuevas] });
+      s.accounts = cuentas().set(ev.folio, { ...a, lines: [...a.lines, ...nuevas] });
       return s;
     }
     case 'AccountPaid': {
       const a = state.accounts.get(ev.folio);
-      s.accounts = new Map(state.accounts).set(ev.folio, { ...a, estado: 'pagada', method: ev.method, paidAt: ev.at });
+      s.accounts = cuentas().set(ev.folio, { ...a, estado: 'pagada', method: ev.method, paidAt: ev.at });
       return s;
     }
     case 'CorteClosed':
       s.corteCerrado = true;
       return s;
     case 'Undone': {
-      s.accounts = new Map(state.accounts);
+      s.accounts = cuentas();
       for (const r of ev.reverts) {
         if (r.type === 'AccountPaid') {
           const { method, paidAt, ...a } = s.accounts.get(r.folio);
@@ -145,5 +152,5 @@ export function apply(state, ev) {
 }
 
 export function replay(events, folioStart) {
-  return events.reduce(apply, initialState(folioStart));
+  return events.reduce((s, ev) => aplicar(s, ev, true), initialState(folioStart));
 }

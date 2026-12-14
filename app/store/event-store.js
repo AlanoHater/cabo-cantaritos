@@ -66,6 +66,10 @@ export function openStore(file) {
     openTurno({ folioStart, at }) {
       return Number(insTurno.run(folioStart, at).lastInsertRowid);
     },
+    // Copia consistente aunque haya escrituras en WAL. La ruta va como literal SQL: se duplican las comillas.
+    vacuumInto(file) {
+      db.exec(`VACUUM INTO '${String(file).replace(/'/g, "''")}'`);
+    },
     pragma(name) {
       return Object.values(db.prepare(`PRAGMA ${name}`).get())[0];
     },
