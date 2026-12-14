@@ -76,7 +76,12 @@ async function buscarImpresora() {
 
 async function printOne(ticket) {
   await buscarImpresora();
-  if (impresora === 'fake') { console.log(`[impresora falsa] ticket de ${ticket.dest} · ${ticket.header.label}`); return Promise.resolve(); }
+  if (impresora === 'fake') {
+    // CABO_PRINTER_FALLA=cocina|barra simula papel agotado en ese destino (pruebas E2E).
+    if (process.env.CABO_PRINTER_FALLA === ticket.dest) throw new Error('sin_papel');
+    console.log(`[impresora falsa] ticket de ${ticket.dest} · ${ticket.header.label}`);
+    return;
+  }
   return printOneTicket(ticket, impresora);
 }
 

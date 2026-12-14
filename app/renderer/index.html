@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
   <title>Cabo Cantaritos</title>
-  <style>
-    html, body { margin: 0; height: 100%; background: #e0ded5; color: #1d2a22; font-family: Bahnschrift, system-ui, sans-serif; }
-    main { display: grid; place-items: center; height: 100%; font-size: 1.5rem; }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>Cabo Cantaritos · la interfaz llega en la fase 3</main>
+  <!-- Escenario fijo de kiosco 1366×768; se escala para caber en la ventana. -->
+  <div id="stage" class="stage">
+    <div id="app" class="app"></div>
+    <div id="overlay"></div>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+  </div>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
