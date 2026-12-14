@@ -11,7 +11,7 @@ export async function printInSeries(tickets, printOne, { timeoutMs = 15000 } = {
     if (fallo) { results.push({ dest: t.dest, ok: false, error: 'no_intentado' }); continue; }
     let reloj;
     try {
-      const limite = new Promise((_, rej) => { reloj = setTimeout(() => rej(new Error('incierto')), timeoutMs); });
+      const limite = new Promise((_, rej) => { reloj = setTimeout(() => rej(new Error('incierto')), timeoutMs); if (reloj.unref) reloj.unref(); });
       await Promise.race([printOne(t), limite]);
       results.push({ dest: t.dest, ok: true });
     } catch (e) {
