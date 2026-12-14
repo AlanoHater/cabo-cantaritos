@@ -1,0 +1,18 @@
+{
+  "name": "cabo-cantaritos-pos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kiosco de comandas de Cabo Cantaritos (Electron, offline)",
+  "type": "module",
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"domain/**/*.test.js\"",
+    "e2e": "playwright test",
+    "spike": "electron main/print-spike.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "electron": "^45.7.0"
+  }
+}
