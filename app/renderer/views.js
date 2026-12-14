@@ -156,7 +156,7 @@ function hoja(S, CAT) {
     acciones = `<button class="btn primary" disabled><span class="stack">Enviar<small>Agrega productos</small></span></button>`;
   } else {
     const txt = d.addTo ? `Enviar ${n} nuevo${n === 1 ? '' : 's'} · ${destino}` : `Enviar · ${destino}`;
-    acciones = `<button class="btn primary" data-act="send" ${S.enviando ? 'disabled' : ''}><span class="stack">${esc(txt)}<small>${S.enviando ? 'Enviando…' : arts(n)}</small></span></button>`;
+    acciones = `<button class="btn primary" data-act="send" ${S.enviando ? 'aria-disabled="true"' : ''}><span class="stack">${esc(txt)}<small>${S.enviando ? 'Enviando…' : arts(n)}</small></span></button>`;
   }
 
   const llevar = d.target && d.target.kind === 'llevar' && !d.addTo;
@@ -344,12 +344,12 @@ export function overlay(S) {
     const a = cuentaDe(S, S.pago.folio);
     if (!a) return '';
     return sheet(`Cobrar ${a.label}`, `<div class="total-pago num">${fmtMXN(accountTotal(a))}</div>
-      <div class="pago-grid">${METODOS.map((m) => `<button class="btn ghost" data-act="pagar" data-arg="${m.id}" ${S.ocupado ? 'disabled' : ''}>${m.label}</button>`).join('')}
+      <div class="pago-grid">${METODOS.map((m) => `<button class="btn ghost" data-act="pagar" data-arg="${m.id}" ${S.ocupado ? 'aria-disabled="true"' : ''}>${m.label}</button>`).join('')}
       <button class="btn quiet" data-act="closeModal">Volver</button></div>`);
   }
   if (S.modal === 'corte') {
     return sheet('¿Cerrar el corte de este turno?', `<p>Ya no se podrán enviar comandas en este turno. Después podrás abrir uno nuevo.</p>
-      <div class="sheet-actions"><button class="btn primary" data-act="closeCorte" ${S.ocupado ? 'disabled' : ''}>Sí, cerrar corte</button><button class="btn quiet" data-act="closeModal">Volver</button></div>`);
+      <div class="sheet-actions"><button class="btn primary" data-act="closeCorte" ${S.ocupado ? 'aria-disabled="true"' : ''}>Sí, cerrar corte</button><button class="btn quiet" data-act="closeModal">Volver</button></div>`);
   }
   return '';
 }

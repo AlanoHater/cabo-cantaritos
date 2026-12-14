@@ -78,6 +78,8 @@ async function printOne(ticket) {
   await buscarImpresora();
   if (impresora === 'fake') {
     // CABO_PRINTER_FALLA=cocina|barra simula papel agotado en ese destino (pruebas E2E).
+    // CABO_PRINTER_LENTO=ms simula un driver lento (abre la ventana de 'enviando' en E2E).
+    if (process.env.CABO_PRINTER_LENTO) await new Promise((r) => setTimeout(r, Number(process.env.CABO_PRINTER_LENTO)));
     if (process.env.CABO_PRINTER_FALLA === ticket.dest) throw new Error('sin_papel');
     console.log(`[impresora falsa] ticket de ${ticket.dest} · ${ticket.header.label}`);
     return;

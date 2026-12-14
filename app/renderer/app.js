@@ -52,7 +52,9 @@ function ofrecerDeshacer(tipo, antes, despues, msg) {
 }
 function pintarToasts() {
   // Un Deshacer cuyo estado ya cambió (enviar, descartar, otro cobro) desaparece solo.
-  const msg = tipoDeshacer && deshacer.vigente(actualDe(tipoDeshacer)) ? deshacer.mensaje() : null;
+  // Mientras se envía, el borrador ya va en camino: deshacerlo en pantalla mentiría (C-1).
+  const oculto = tipoDeshacer === 'borrador' && S.enviando;
+  const msg = !oculto && tipoDeshacer && deshacer.vigente(actualDe(tipoDeshacer)) ? deshacer.mensaje() : null;
   $('#toasts').innerHTML = toasts(aviso, msg);
 }
 
@@ -85,6 +87,24 @@ function claveFoco(el) {
   return null;
 }
 
+// A dónde va el foco tras re-dibujar: la nota recién abierta (M-3), la ventana que se abre o
+// quien la abrió (I-6), el mismo control, o un respaldo por zona si desapareció (I-5).
+let modalPrevio = null, abridor = null;
+const RESPALDO = ['.sheet button', '.pad .btn.primary', '.detail .btn.primary', '.corte-actions .btn', 'main [data-act]'];
+function devolverFoco(clave, sel) {
+  let destino = null;
+  if (S.focusNota) { destino = $('.chip-input'); S.focusNota = false; }
+  if (!destino && S.modal && S.modal !== modalPrevio) { abridor = clave; destino = $('.sheet button'); }
+  if (!destino && !S.modal && modalPrevio) { destino = abridor && document.querySelector(abridor); abridor = null; }
+  modalPrevio = S.modal;
+  const mismo = !destino && clave ? document.querySelector(clave) : null;
+  if (!destino && mismo) destino = mismo;
+  if (!destino && clave) for (const r of RESPALDO) { destino = $(r); if (destino) break; }
+  if (!destino || destino.disabled) return;
+  destino.focus({ preventScroll: true });
+  if (sel && destino === mismo && destino.setSelectionRange) destino.setSelectionRange(sel[0], sel[1]);
+}
+
 function render() {
   try {
     document.documentElement.dataset.theme = S.theme;
@@ -100,13 +120,8 @@ function render() {
     MANTENER_SCROLL.forEach((s, i) => { const el = $(s); if (el) el.scrollTop = scrolls[i]; });
     const mx = $('.mx-scroll'); if (mx) mx.scrollTop = S.mxScroll;   // la matriz no vuelve arriba al agregar
     if (S.just != null) { const el = $(`.line[data-line="${S.just}"]`); if (el) el.scrollIntoView({ block: 'nearest' }); S.just = null; }
-    const nota = $('.chip-input');
-    const destino = nota || (clave && document.querySelector(clave));
-    if (destino && !destino.disabled) {
-      destino.focus({ preventScroll: true });
-      if (sel && destino.setSelectionRange && destino === document.querySelector(clave)) destino.setSelectionRange(sel[0], sel[1]);
-    }
-    pintarToasts();
+    pintarToasts();   // antes de devolver el foco: repintar los avisos no debe quitárselo a Deshacer
+    devolverFoco(clave, sel);
   } catch (e) {
     // Un error de pantalla no deja una ventana en blanco: se dice qué pasó.
     console.error(e);
@@ -159,7 +174,7 @@ const A = {
     const i = arg.indexOf('|');
     cambiarBorrador(toggleNote(S.draft, Number(arg.slice(0, i)), arg.slice(i + 1), EXCLUYENTES));
   },
-  typeNote(id) { S.typing = Number(id); },
+  typeNote(id) { S.typing = Number(id); S.focusNota = true; },
 
   setMesa(m) {
     m = Number(m);
@@ -176,9 +191,9 @@ const A = {
   separate() { S.busy = null; },
   setMesero(m) {
     S.mesero = m; S.modal = null;
-    // QA 13: la comanda sin enviar cambia de mesero, pero no en silencio.
-    if (S.draft.lines.length && S.draft.mesero !== m) avisar(`La comanda sin enviar ahora es de ${esc(m)}`);
-    S.draft = { ...S.draft, mesero: m };
+    // QA 13: la comanda sin enviar cambia de mesero, pero no en silencio y se puede deshacer.
+    const avisa = S.draft.lines.length && S.draft.mesero !== m;
+    cambiarBorrador({ ...S.draft, mesero: m }, avisa ? `La comanda sin enviar ahora es de ${esc(m)}` : null);
   },
   cancel() {
     const n = S.draft.lines.reduce((a, l) => a + l.qty, 0);
@@ -192,16 +207,30 @@ const A = {
     S.enviando = true; render();
     const cmd = { type: 'SendDraft', commandId: d.commandId, draft: { target: d.target, mesero: d.mesero, lines: d.lines } };
     if (d.addTo) cmd.addTo = d.addTo;
-    let r;
-    try { r = await pos.execute(cmd); } finally { S.enviando = false; }
-    if (r.error) { avisar(textoError(r.error), 6000); return; }
-    const folio = d.addTo || r.events.find((e) => e.type === 'AccountOpened').folio;
     const donde = destinoTxt(S);
-    await refrescar();
-    S.draft = nuevoBorrador();       // nada peligroso se hereda: la mesa se borra
-    S.busy = null; S.editing = S.typing = null;
-    deshacer.limpiar();               // QA 1: un Deshacer de la comanda anterior ya no aplica
-    avisar(`${OK} ${esc(donde)}, Nº ${folio}${d.addTo ? ' (adicional)' : ''} enviada`);
+    // `enviando` sigue puesto hasta reiniciar el borrador: en ningún momento se puede editar
+    // ni reenviar una comanda que ya salió con este commandId (I-2).
+    try {
+      const r = await pos.execute(cmd);
+      if (r.error === 'cuenta_no_abierta' && d.addTo) {
+        // I-3: la cuenta se cerró mientras se capturaba. Lo capturado se conserva; se pide mesa.
+        await refrescar();   // lo que la cerró pasó fuera de esta pantalla
+        S.draft = { ...d, addTo: null, target: null, commandId: uuid() };
+        S.modal = 'mesa';
+        avisar('Esa cuenta ya se cerró: elige la mesa para lo nuevo', 6000);
+        return;
+      }
+      if (r.error) { avisar(textoError(r.error), 6000); return; }
+      const abierta = r.events.find((e) => e.type === 'AccountOpened');
+      const folio = d.addTo || (abierta && abierta.folio);
+      await refrescar();
+      S.draft = nuevoBorrador();       // nada peligroso se hereda: la mesa se borra
+      S.busy = null; S.editing = S.typing = null;
+      deshacer.limpiar();               // QA 1: un Deshacer de la comanda anterior ya no aplica
+      avisar(r.events.length ? `${OK} ${esc(donde)}, Nº ${folio}${d.addTo ? ' (adicional)' : ''} enviada` : 'Esa comanda ya se había enviado');
+    } finally {
+      S.enviando = false;
+    }
   },
   async retry(id) {
     const j = await pos.retry(id);
@@ -228,7 +257,8 @@ const A = {
     if (r.undo) ofrecerDeshacer('pago', r.undo, S.estado.version, `${OK} ${esc(a.label)}, Nº ${folio} pagada`);
   },
   addMore(folio) {
-    cambiarBorrador({ ...nuevoBorrador(), addTo: folio });
+    const n = S.draft.lines.reduce((x, l) => x + l.qty, 0);
+    cambiarBorrador({ ...nuevoBorrador(), addTo: folio }, n ? `Se apartó la comanda sin enviar (${n} artículo${n === 1 ? '' : 's'})` : null);
     S.busy = null; S.view = 'comanda';
   },
 
@@ -273,7 +303,7 @@ const SIN_RENDER = new Set(['noop', 'mxJump']);
 async function ejecutar(act, arg) {
   const fn = A[act];
   if (!fn) return;
-  if (S.enviando && TOCAN_BORRADOR.has(act)) return;
+  if (S.enviando && (TOCAN_BORRADOR.has(act) || (act === 'undo' && tipoDeshacer === 'borrador'))) return;
   try {
     await fn(arg);
   } catch (e) {
@@ -299,7 +329,14 @@ document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && texto) { cambiarBorrador(toggleNote(S.draft, Number(t.dataset.line), texto, EXCLUYENTES)); S.typing = null; render(); return; }
     if (e.key === 'Escape') { S.typing = null; render(); $(`[data-act="typeNote"][data-arg="${t.dataset.line}"]`)?.focus(); return; }
   }
-  if (e.key === 'Escape' && S.modal) { S.modal = null; render(); }
+  if (e.key === 'Escape' && S.modal) { S.modal = null; render(); return; }
+  if (e.key === 'Tab' && S.modal) {
+    const bs = [...document.querySelectorAll('.sheet button:not([disabled])')];
+    if (!bs.length) return;
+    const i = bs.indexOf(document.activeElement);
+    const j = e.shiftKey ? (i <= 0 ? bs.length - 1 : i - 1) : (i === -1 || i === bs.length - 1 ? 0 : i + 1);
+    e.preventDefault(); bs[j].focus();
+  }
 });
 document.addEventListener('input', function (e) {
   if (e.target.dataset.in === 'cliente' && !S.enviando) {

@@ -350,3 +350,8 @@ input, select { font: inherit; color: inherit; }
 .detail .banner > span { flex: 1; }
 .detail .banner .row { flex: none; gap: 4px; }
 .detail .banner .btn { height: 48px; padding: 0 12px; font-size: 16px; flex: none; }
+/* Esperando al servicio: se ve apagado pero conserva el foco (aria-disabled, no disabled). */
+.btn[aria-disabled="true"] { opacity: .6; }
+/* I-7: los tickets sin salir no empujan la comanda ni el botón Enviar fuera de la pantalla. */
+.pad .pend-list { flex: none; max-height: 150px; overflow: auto; }
+.pad .lines { min-height: 120px; }
