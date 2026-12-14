@@ -1,11 +1,13 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { initialState, decide, apply, replay } from './ledger.js';
+import { initialState, decide as decideRaw, apply, replay, accountTotal } from './ledger.js';
 import { emptyDraft, setTarget, addItem } from './draft.js';
 import { buildCatalog, byId } from './catalog.js';
 import { KITCHEN } from './menu-cocina.js';
 import { BAR_MENU } from './menu-cantaritos.js';
 
 const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
+// Las pruebas de la fase 1 usan este atajo con el catálogo; las de la fase 2 llaman a decideRaw.
+const decide = (s, cmd) => decideRaw(s, cmd, { catalogMap: M });
 const T0 = '2026-12-13T18:19:00-06:00', T1 = '2026-12-13T18:40:00-06:00', T2 = '2026-12-13T19:30:00-06:00';
 const T3 = '2026-12-13T23:59:00-06:00', T4 = '2026-12-14T00:05:00-06:00';
 const D5 = addItem(setTarget(emptyDraft('Carlos'), { kind: 'mesa', n: 5 }), 'P-011', M);
@@ -92,4 +94,26 @@ test('comandos sin commandId, at o token se rechazan', () => {
   assert.deepEqual(decide(s0, { type: 'SendDraft', draft: D5, at: T0 }), { error: 'comando_invalido' });
   assert.deepEqual(decide(s0, { type: 'SendDraft', commandId: 'c1', draft: D5 }), { error: 'comando_invalido' });
   assert.deepEqual(decide(s0, { type: 'Undo', commandId: 'u', at: T0 }), { error: 'comando_invalido' });
+});
+
+// Fase 2 · Review Focus 4: un cambio de precio no altera lo enviado
+test('un cambio de precio no altera lo enviado', () => {
+  const evs = decideRaw(initialState(48), { type: 'SendDraft', commandId: 'c1', draft: D5, at: T0 }, { catalogMap: M }).events;
+  const M2 = new Map(M); M2.set('P-011', { ...M.get('P-011'), priceCents: 30000 });
+  const s = replay(evs, 48);
+  assert.equal(accountTotal(s.accounts.get('0048')), 28500);
+  assert.equal(s.accounts.get('0048').lines[0].name, 'Arrachera');
+  assert.equal(s.accounts.get('0048').lines[0].priceCents, 28500);
+  // con el precio nuevo, un envío nuevo sí usa 30000
+  const s2 = decideRaw(s, { type: 'SendDraft', commandId: 'c2', draft: D_GUAC, addTo: '0048', at: T1 }, { catalogMap: M2 }).events.reduce(apply, s);
+  assert.equal(accountTotal(s2.accounts.get('0048')), 28500 + 12000);
+});
+test('producto desconocido o agotado se rechaza al enviar', () => {
+  const malo = { ...D5, lines: [{ id: 1, pid: 'NO-EXISTE', qty: 1, notes: [] }] };
+  const agotado = { ...D5, lines: [{ id: 1, pid: 'P-014', qty: 1, notes: [] }] };
+  assert.deepEqual(decideRaw(initialState(48), { type: 'SendDraft', commandId: 'x', draft: malo, at: T0 }, { catalogMap: M }), { error: 'producto_desconocido' });
+  assert.deepEqual(decideRaw(initialState(48), { type: 'SendDraft', commandId: 'x', draft: agotado, at: T0 }, { catalogMap: M }), { error: 'agotado' });
+});
+test('SendDraft sin catálogo es inválido', () => {
+  assert.deepEqual(decideRaw(initialState(48), { type: 'SendDraft', commandId: 'x', draft: D5, at: T0 }), { error: 'comando_invalido' });
 });

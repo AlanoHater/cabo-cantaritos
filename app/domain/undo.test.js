@@ -1,11 +1,13 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { initialState, decide, apply, replay } from './ledger.js';
+import { initialState, decide as decideRaw, apply, replay } from './ledger.js';
 import { emptyDraft, setTarget, addItem } from './draft.js';
 import { buildCatalog, byId } from './catalog.js';
 import { KITCHEN } from './menu-cocina.js';
 import { BAR_MENU } from './menu-cantaritos.js';
 
 const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
+// Las pruebas de la fase 1 usan este atajo con el catálogo; las de la fase 2 llaman a decideRaw.
+const decide = (s, cmd) => decideRaw(s, cmd, { catalogMap: M });
 const T = '2026-12-13T20:00:00-06:00';
 const D5 = addItem(setTarget(emptyDraft('Carlos'), { kind: 'mesa', n: 5 }), 'P-011', M);
 const D3 = addItem(setTarget(emptyDraft('Ana'), { kind: 'mesa', n: 3 }), 'P-001', M);

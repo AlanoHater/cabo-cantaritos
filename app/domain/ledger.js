@@ -30,7 +30,13 @@ function abierta(state, folio) {
   return a && a.estado === 'abierta' ? a : null;
 }
 
-export function decide(state, cmd) {
+// Total de una cuenta con el precio congelado de cada línea al enviarse.
+export function accountTotal(account) {
+  return account.lines.reduce((s, l) => s + l.priceCents * l.qty, 0);
+}
+
+// ctx.catalogMap es obligatorio para SendDraft: valida los productos y congela nombre y precio.
+export function decide(state, cmd, ctx = {}) {
   // Sin commandId un segundo envío parecería duplicado y se perdería en silencio.
   if (!cmd || !cmd.commandId || !cmd.at || (cmd.type === 'Undo' && !cmd.token)) return { error: 'comando_invalido' };
   if (state.seen.has(cmd.commandId)) return { events: [] };   // doble toque: idempotente
@@ -38,8 +44,18 @@ export function decide(state, cmd) {
     case 'SendDraft': {
       if (state.corteCerrado) return { error: 'corte_cerrado' };
       const { draft } = cmd;
+      const cat = ctx.catalogMap;
+      if (!cat || !draft) return { error: 'comando_invalido' };
       if (draft.lines.length === 0) return { error: 'sin_productos' };
-      const lines = draft.lines.map((l) => ({ draftLineId: l.id, pid: l.pid, qty: l.qty, notes: [...l.notes] }));
+      for (const l of draft.lines) {
+        const p = cat.get(l.pid);
+        if (!p) return { error: 'producto_desconocido' };
+        if (!p.available) return { error: 'agotado' };
+      }
+      const lines = draft.lines.map((l) => {
+        const p = cat.get(l.pid);
+        return { draftLineId: l.id, pid: l.pid, qty: l.qty, notes: [...l.notes], name: p.name, priceCents: p.priceCents };
+      });
       if (cmd.addTo != null) {
         if (!abierta(state, cmd.addTo)) return { error: 'cuenta_no_abierta' };
         return { events: eventos(state, cmd, [{ type: 'ItemsSent', folio: cmd.addTo, lines }]) };
@@ -101,7 +117,7 @@ export function apply(state, ev) {
       return s;
     case 'ItemsSent': {
       const a = state.accounts.get(ev.folio);
-      const nuevas = ev.lines.map((l) => ({ id: `${ev.id}/${l.draftLineId}`, pid: l.pid, qty: l.qty, notes: l.notes }));
+      const nuevas = ev.lines.map((l) => ({ id: `${ev.id}/${l.draftLineId}`, pid: l.pid, qty: l.qty, notes: l.notes, name: l.name, priceCents: l.priceCents }));
       s.accounts = new Map(state.accounts).set(ev.folio, { ...a, lines: [...a.lines, ...nuevas] });
       return s;
     }
