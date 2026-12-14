@@ -6,17 +6,13 @@ export function slug(s) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+// El ID viene escrito en los datos (menu-cocina.js), nunca de la posición.
 function productosCocina(k) {
-  const out = [];
-  k.cats.filter((c) => k.raw[c]).forEach((cat, ci) => k.raw[cat].forEach(([name, price], i) => {
-    out.push({
-      id: 'P-' + String(ci * 10 + i + 1).padStart(3, '0'),
-      name, priceCents: toCents(price), cat,
-      dest: k.destOverride[name] || (k.barCats.includes(cat) ? 'barra' : 'cocina'),
-      available: !k.unavailable.includes(name)
-    });
+  return k.items.map((it) => ({
+    id: it.id, name: it.name, priceCents: toCents(it.price), cat: it.cat,
+    dest: it.dest || (k.barCats.includes(it.cat) ? 'barra' : 'cocina'),
+    available: it.available !== false
   }));
-  return out;
 }
 
 // Un producto por celda (marca × tamaño). El ID usa el slug de la marca, no su fila:

@@ -32,3 +32,13 @@ test('IDs únicos; una marca duplicada es un error', () => {
   const dup = structuredClone(BAR_MENU); dup.groups[0].items.push({ ...dup.groups[0].items[0] });
   assert.throws(() => buildCatalog({ kitchen: KITCHEN, bar: dup }), /duplicado/);
 });
+
+// Revisión final, Important 1: los IDs de cocina tampoco dependen de la posición
+test('quitar o insertar un platillo no cambia los IDs de cocina', () => {
+  const k2 = structuredClone(KITCHEN);
+  k2.items = k2.items.filter((p) => p.name !== 'Ceviche');
+  k2.items.unshift({ id: 'P-100', name: 'Nuevo', price: 50, cat: 'Entradas' });
+  const m2 = byId(buildCatalog({ kitchen: k2, bar: BAR_MENU }));
+  assert.equal(m2.get('P-011').name, 'Arrachera'); assert.equal(m2.get('P-005').name, 'Tostadas de tinga');
+  assert.equal(m2.has('P-004'), false);
+});

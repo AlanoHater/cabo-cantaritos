@@ -31,6 +31,8 @@ function abierta(state, folio) {
 }
 
 export function decide(state, cmd) {
+  // Sin commandId un segundo envío parecería duplicado y se perdería en silencio.
+  if (!cmd || !cmd.commandId || !cmd.at || (cmd.type === 'Undo' && !cmd.token)) return { error: 'comando_invalido' };
   if (state.seen.has(cmd.commandId)) return { events: [] };   // doble toque: idempotente
   switch (cmd.type) {
     case 'SendDraft': {
@@ -77,7 +79,14 @@ export function decide(state, cmd) {
 }
 
 // apply no muta: copia solo lo que toca (Map de cuentas, la cuenta, el Set de comandos vistos).
+// Exige versiones consecutivas: un hueco o un duplicado en el registro guardado falla en el
+// replay en vez de reconstruir un estado equivocado. Por eso la fase 2 debe guardar TODOS los
+// eventos de un comando en una sola transacción (si no, un apagón entre AccountOpened e
+// ItemsSent dejaría una cuenta sin artículos y el reintento se tomaría como duplicado).
 export function apply(state, ev) {
+  if (ev.version !== state.version + 1) {
+    throw new Error(`Registro inconsistente: versión ${ev.version} tras ${state.version} (evento ${ev.id})`);
+  }
   const s = { ...state, version: ev.version, seen: new Set(state.seen).add(ev.commandId) };
   // `last` guarda los eventos del último comando: es lo único que Undo puede revertir.
   s.last = state.last && state.last.commandId === ev.commandId

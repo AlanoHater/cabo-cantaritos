@@ -61,6 +61,9 @@ Preguntas a responder (ver README §7 y §4b):
 
 ### Fase 2 · Persistencia y robustez
 - SQLite (modo WAL) con tabla de eventos; el evento se guarda **antes** de imprimir.
+- **Todos los eventos de un comando se guardan en una sola transacción** (`apply` ya rechaza huecos de versión).
+- Congelar `priceCents` y nombre en `ItemsSent`, y validar los `pid` contra el catálogo antes de emitir eventos.
+- Un ticket `incierto` (el driver no contestó) no se reintenta solo: se ofrece reimprimir con aviso.
 - Reproducción de eventos al arrancar.
 - Respaldo diario automático a otra carpeta.
 - Cola de impresión con estado por ticket: si falla el segundo ticket, se reintenta **solo ese**.
@@ -70,6 +73,7 @@ Preguntas a responder (ver README §7 y §4b):
 - Pasar `comandas/` a módulos sobre el núcleo.
 - **Corregir los 20 hallazgos del QA**: varios desaparecen solos con el nuevo modelo de deshacer.
 - Teclado, mouse y foco que no se pierde.
+- **El commandId de Enviar sale del borrador** (un id fijo al crear la comanda), no de cada toque: así el doble toque es idempotente.
 - Temas día/noche.
 - Selección de cuenta según la decisión 1 de la fase 0.
 - **Salida:** pruebas E2E con Playwright sobre Electron, para los flujos de la §5 del README y el QA.

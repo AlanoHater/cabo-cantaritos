@@ -79,3 +79,17 @@ test('etiquetas de nombre y para llevar', () => {
   assert.equal(s.accounts.get('0001').label, 'DIEGO DORI');
   assert.equal(s.accounts.get('0002').label, 'Para llevar · Sra. López');
 });
+
+// Revisión final, Important 2: un hueco o un duplicado en el registro se detecta en el replay
+test('apply exige versiones consecutivas', () => {
+  const r = decide(initialState(48), { type: 'SendDraft', commandId: 'c1', draft: D5, at: T0 });
+  assert.throws(() => replay([r.events[1]], 48), /versión/);              // falta AccountOpened
+  assert.throws(() => replay([r.events[0], r.events[0]], 48), /versión/); // duplicado
+});
+// Revisión final, Important 5: un comando mal formado no se toma como duplicado
+test('comandos sin commandId, at o token se rechazan', () => {
+  const s0 = initialState(48);
+  assert.deepEqual(decide(s0, { type: 'SendDraft', draft: D5, at: T0 }), { error: 'comando_invalido' });
+  assert.deepEqual(decide(s0, { type: 'SendDraft', commandId: 'c1', draft: D5 }), { error: 'comando_invalido' });
+  assert.deepEqual(decide(s0, { type: 'Undo', commandId: 'u', at: T0 }), { error: 'comando_invalido' });
+});

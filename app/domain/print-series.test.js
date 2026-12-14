@@ -20,3 +20,12 @@ test('al primer fallo, los restantes quedan como no intentados', async () => {
 test('sin tickets no imprime nada', async () => {
   assert.deepEqual(await printInSeries([], async () => { throw new Error('no debe llamarse'); }), []);
 });
+
+// Revisión final, Important 3: si el driver no contesta, el ticket queda 'incierto' (no se sabe si salió)
+test('un ticket sin respuesta del driver queda incierto y no bloquea', async () => {
+  const r = await printInSeries(T, (t) => (t.dest === 'barra' ? new Promise(() => {}) : Promise.resolve()), { timeoutMs: 30 });
+  assert.deepEqual(r, [
+    { dest: 'barra', ok: false, error: 'incierto' },
+    { dest: 'cocina', ok: false, error: 'no_intentado' }
+  ]);
+});
