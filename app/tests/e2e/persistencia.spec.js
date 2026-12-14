@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path';
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cabo-e2e-'));
 const env = { ...process.env, CABO_DATA_DIR: path.join(base, 'datos'), CABO_BACKUP_DIR: path.join(base, 'respaldos'), CABO_PRINTER: 'fake' };
@@ -11,8 +11,10 @@ test('lo enviado sobrevive a que maten la app, y hay respaldo del día', async (
   const r = await w.evaluate((d) => window.pos.execute({ type: 'SendDraft', commandId: 'e2e-1', draft: d }), draft);
   expect(r.ok).toBe(true);
   expect(r.jobs.map((j) => j.estado)).toEqual(['impreso']);   // Arrachera: solo cocina
-  a.process().kill();                                           // "se va la luz"
-  await new Promise((res) => a.process().once('exit', res));
+  // "Se va la luz": matar TODO el árbol. En Windows el pid que da Playwright es un lanzador;
+  // la app real es su hijo, así que process().kill() la dejaba viva (y con el candado).
+  execFileSync('taskkill', ['/PID', String(a.process().pid), '/T', '/F']);
+  await new Promise((res) => setTimeout(res, 500));
 
   const b = await electron.launch({ args: ['.'], env });
   const w2 = await b.firstWindow();

@@ -1,2 +1,2 @@
 import { defineConfig } from '@playwright/test';
-export default defineConfig({ testDir: 'tests/e2e', timeout: 30000, use: { trace: 'off' } });
+export default defineConfig({ testDir: 'tests/e2e', timeout: 30000, workers: 1, use: { trace: 'off' } });

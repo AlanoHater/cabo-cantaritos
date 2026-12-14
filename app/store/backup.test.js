@@ -32,3 +32,16 @@ test('conserva solo los últimos 30 respaldos', () => {
   assert.ok(fs.existsSync(path.join(dir, 'otra-cosa.txt')));
   s.close();
 });
+
+// Revisión final, Important 1 y 2: el respaldo del corte reemplaza al de la mañana, vía archivo temporal
+test('force reemplaza el respaldo del día con lo más reciente y no deja temporales', () => {
+  const s = openStore(':memory:'); const t = s.openTurno({ folioStart: 1, at: AT });
+  const dir = tmpDir('cabo-bk-');
+  backupDaily(s, dir, '2026-12-14');                                  // arranque: base casi vacía
+  s.appendCommand({ turnoId: t, events: sendEvents(1, 0) });          // ventas del día
+  assert.equal(backupDaily(s, dir, '2026-12-14', 30, { force: true }).created, true);
+  const b = openStore(path.join(dir, 'cabo-2026-12-14.sqlite'));
+  assert.equal(b.loadTurno(t).length, 2);
+  b.close(); s.close();
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp')), []);
+});

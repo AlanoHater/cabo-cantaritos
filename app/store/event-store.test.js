@@ -57,3 +57,10 @@ test('un proceso matado a mitad no deja comandos incompletos', async () => {
   assert.doesNotThrow(() => replay(evs, 1));
   s.close();
 });
+
+// Revisión final, Important 6: dos conexiones a la vez esperan en vez de fallar con "database is locked"
+test('busy_timeout configurado', () => {
+  const s = openStore(tmpFile());
+  assert.ok(s.pragma('busy_timeout') >= 5000);
+  s.close();
+});

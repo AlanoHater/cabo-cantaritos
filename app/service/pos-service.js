@@ -19,16 +19,28 @@ export function createPosService({
 
   function listo() { if (!state) throw new Error('Llama a boot() antes de usar el servicio'); }
 
+  // Una sola impresora → una sola fila: los tickets de dos envíos no se intercalan,
+  // y un "reimprimir" espera a que termine lo que ya se está imprimiendo.
+  let fila = Promise.resolve();
+  function enFila(fn) {
+    const p = fila.then(fn);
+    fila = p.catch(function () {});
+    return p;
+  }
+
   // Imprime en serie y deja en disco el estado de cada ticket antes y después de intentarlo.
+  // `impreso` se guarda en cuanto sale cada ticket: si se va la luz con el siguiente,
+  // el anterior no queda como incierto.
   async function imprimir(lista) {
     const res = await printInSeries(lista, async function (job) {
       jobs.updateJob(job.id, 'imprimiendo', { intento: 1 });
       await printOne(job.ticket);
+      jobs.updateJob(job.id, 'impreso');
     }, { timeoutMs: printTimeoutMs });
     res.forEach(function (r, i) {
       const id = lista[i].id;
-      if (r.ok) jobs.updateJob(id, 'impreso');
-      else if (r.error === 'no_intentado') jobs.updateJob(id, 'no_intentado');
+      if (r.ok) return;
+      if (r.error === 'no_intentado') jobs.updateJob(id, 'no_intentado');
       else if (r.error === 'incierto') jobs.updateJob(id, 'incierto', { error: 'el driver no contestó' });
       else jobs.updateJob(id, 'fallido', { error: r.error });
     });
@@ -67,7 +79,7 @@ export function createPosService({
       const nuevos = c.type === 'SendDraft' ? ticketsDe(c, r.events) : [];
       store.appendCommand({ turnoId: turno.id, events: r.events, jobs: nuevos });
       state = r.events.reduce(apply, state);
-      if (nuevos.length) await imprimir(nuevos);
+      if (nuevos.length) await enFila(() => imprimir(nuevos));
       const out = { ok: true, events: r.events, jobs: jobs.jobsByCommand(c.commandId) };
       if (r.undo) out.undo = r.undo;
       return out;
@@ -78,12 +90,19 @@ export function createPosService({
       listo();
       const j = jobs.getJob(jobId);
       if (!j) return { error: 'ticket_inexistente' };
-      if (j.estado === 'impreso' || j.estado === 'imprimiendo') return j;
-      await imprimir([j]);
-      return jobs.getJob(jobId);
+      // El estado se revisa ya en la fila: si el envío lo imprimió mientras esperaba, no se duplica.
+      return enFila(async function () {
+        const ahora = jobs.getJob(jobId);
+        if (ahora.estado === 'impreso' || ahora.estado === 'imprimiendo') return ahora;
+        await imprimir([ahora]);
+        return jobs.getJob(jobId);
+      });
     },
 
     state() { listo(); return state; },
+
+    // Tickets por atender en este momento (para la UI tras recargar, no solo al arrancar).
+    pendientes() { listo(); return jobs.jobsByEstado(POR_ATENDER); },
 
     openTurno() {
       listo();

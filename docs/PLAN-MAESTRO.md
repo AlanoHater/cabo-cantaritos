@@ -73,7 +73,9 @@ Preguntas a responder (ver README §7 y §4b):
 - Pasar `comandas/` a módulos sobre el núcleo.
 - **Corregir los 20 hallazgos del QA**: varios desaparecen solos con el nuevo modelo de deshacer.
 - Teclado, mouse y foco que no se pierde.
-- **El commandId de Enviar sale del borrador** (un id fijo al crear la comanda), no de cada toque: así el doble toque es idempotente.
+- **El commandId de Enviar sale del borrador** (un id fijo al crear la comanda), no de cada toque: así el doble toque es idempotente. Debe ser **único entre turnos** (`crypto.randomUUID()`): los ids de evento y de ticket son únicos en toda la base.
+- La UI no manda `at`: el servicio pone la hora (hoy acepta la del comando).
+- Mostrar `pos.boot().pendientes` al abrir y tras recargar; botón "abrir turno" tras el corte (`pos.openTurno`).
 - Temas día/noche.
 - Selección de cuenta según la decisión 1 de la fase 0.
 - **Salida:** pruebas E2E con Playwright sobre Electron, para los flujos de la §5 del README y el QA.

@@ -30,7 +30,7 @@ function impresora() {
 }
 function servicio(file, imp, extra = {}) {
   const store = openStore(file);
-  const svc = createPosService({ store, catalogMap: M, printOne: imp.printOne, clock, buildTickets: fakeBuild, ...extra });
+  const svc = createPosService({ store, catalogMap: M, printOne: (t) => imp.printOne(t), clock, buildTickets: fakeBuild, ...extra });
   return { store, svc };
 }
 
@@ -123,5 +123,49 @@ test('un pago se puede deshacer por el servicio', async () => {
   const p = await svc.execute({ type: 'PayAccount', commandId: 'p1', folio: '0001', method: 'efectivo' });
   await svc.execute({ type: 'Undo', commandId: 'u1', token: p.undo });
   assert.equal(svc.state().accounts.get('0001').estado, 'abierta');
+  store.close();
+});
+
+// Revisión final, Important 4: lo que ya salió queda impreso aunque se vaya la luz con el siguiente
+test('apagón mientras sale cocina: barra queda impreso, solo cocina incierto', async () => {
+  const file = tmpFile();
+  const imp1 = impresora();
+  imp1.printOne = async (t) => { imp1.log.push(t.dest); if (t.dest === 'cocina') return new Promise(() => {}); };
+  const a = servicio(file, imp1, { printTimeoutMs: 60000 }); a.svc.boot();
+  a.svc.execute(send('c1'));
+  await new Promise((r) => setTimeout(r, 50));
+  const b = servicio(file, impresora());
+  const { pendientes } = b.svc.boot();
+  assert.deepEqual(pendientes.map((j) => [j.id, j.estado]), [['c1:cocina', 'incierto']]);
+  b.store.close();
+});
+
+// Revisión final, Important 7: una sola impresora → una sola fila de impresión
+test('dos envíos a la vez no intercalan tickets', async () => {
+  const imp = impresora(); const { store, svc } = servicio(tmpFile(), imp); svc.boot();
+  const lento = imp.printOne; imp.printOne = async (t) => { await new Promise((r) => setTimeout(r, 10)); return lento(t); };
+  const D3 = addItem(setTarget(emptyDraft('Ana'), { kind: 'mesa', n: 3 }), 'P-001', M);
+  await Promise.all([svc.execute(send('c1')), svc.execute(send('c2', D3))]);
+  assert.deepEqual(imp.log, ['barra', 'cocina', 'barra', 'cocina']);
+  store.close();
+});
+test('reimprimir mientras el envío sigue imprimiendo no duplica', async () => {
+  const imp = impresora(); const { store, svc } = servicio(tmpFile(), imp); svc.boot();
+  const base = imp.printOne; imp.printOne = async (t) => { await new Promise((r) => setTimeout(r, 10)); return base(t); };
+  const p = svc.execute(send('c1'));
+  const r = svc.retryJob('c1:cocina');
+  await Promise.all([p, r]);
+  assert.deepEqual(imp.log, ['barra', 'cocina']);
+  assert.equal((await r).estado, 'impreso');
+  store.close();
+});
+
+// Revisión final, Important 3: los pendientes se calculan al momento, no al arrancar
+test('pendientes() refleja lo que falló después del arranque', async () => {
+  const imp = impresora(); imp.fallar.add('cocina');
+  const { store, svc } = servicio(tmpFile(), imp);
+  assert.deepEqual(svc.boot().pendientes, []);
+  await svc.execute(send('c1'));
+  assert.deepEqual(svc.pendientes().map((j) => [j.id, j.estado]), [['c1:cocina', 'fallido']]);
   store.close();
 });

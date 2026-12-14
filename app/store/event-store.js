@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS events (
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;');
+  // busy_timeout: si otra conexión escribe (p. ej. el respaldo), espera hasta 5 s en vez de fallar.
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;');
   db.exec(ESQUEMA);
 
   const insEvento = db.prepare('INSERT INTO events (turno_id, id, command_id, version, type, at, json) VALUES (?, ?, ?, ?, ?, ?, ?)');

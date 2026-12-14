@@ -48,6 +48,8 @@ export function decide(state, cmd, ctx = {}) {
       if (!cat || !draft) return { error: 'comando_invalido' };
       if (draft.lines.length === 0) return { error: 'sin_productos' };
       for (const l of draft.lines) {
+        // El borrador llega de la UI por IPC: no se confía en su forma.
+        if (!Number.isInteger(l.qty) || l.qty <= 0 || !Array.isArray(l.notes)) return { error: 'linea_invalida' };
         const p = cat.get(l.pid);
         if (!p) return { error: 'producto_desconocido' };
         if (!p.available) return { error: 'agotado' };

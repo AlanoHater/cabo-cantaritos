@@ -117,3 +117,13 @@ test('producto desconocido o agotado se rechaza al enviar', () => {
 test('SendDraft sin catálogo es inválido', () => {
   assert.deepEqual(decideRaw(initialState(48), { type: 'SendDraft', commandId: 'x', draft: D5, at: T0 }), { error: 'comando_invalido' });
 });
+
+// Revisión final, Important 10: cantidades y notas inválidas desde la UI
+test('líneas con cantidad o notas inválidas se rechazan', () => {
+  for (const qty of [0, -3, 1.5, NaN, '2']) {
+    const d = { ...D5, lines: [{ id: 1, pid: 'P-011', qty, notes: [] }] };
+    assert.deepEqual(decide(initialState(48), { type: 'SendDraft', commandId: 'x', draft: d, at: T0 }), { error: 'linea_invalida' }, `qty ${qty}`);
+  }
+  const d = { ...D5, lines: [{ id: 1, pid: 'P-011', qty: 1, notes: 'sin sal' }] };
+  assert.deepEqual(decide(initialState(48), { type: 'SendDraft', commandId: 'x', draft: d, at: T0 }), { error: 'linea_invalida' });
+});

@@ -15,7 +15,17 @@ import { BAR_MENU } from '../domain/menu-cantaritos.js';
 const t0 = performance.now();
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const cfg = configurar(app);
-let impresora = cfg.printer;   // se completa al arrancar si no vino en la configuración
+let impresora = cfg.printer;   // si no vino en la configuración, se busca al imprimir (y se reintenta)
+let ventana = null;
+
+// Dos procesos sobre la misma base tendrían estados distintos en memoria: solo una instancia.
+// Con CABO_DATA_DIR (pruebas u otra instalación) el candado de instancia va con esa carpeta.
+if (process.env.CABO_DATA_DIR) app.setPath('userData', cfg.dataDir);
+const unica = app.requestSingleInstanceLock();
+if (!unica) { console.log('[instancia] ya hay otra abierta; salgo'); app.quit(); }
+app.on('second-instance', function () {
+  if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
+});
 
 function crearVentana() {
   const win = new BrowserWindow({
@@ -41,9 +51,9 @@ function crearVentana() {
   return win;
 }
 
-function respaldar(store) {
+function respaldar(store, force = false) {
   try {
-    const r = backupDaily(store, cfg.backupDir, hoyLocal());
+    const r = backupDaily(store, cfg.backupDir, hoyLocal(), 30, { force });
     if (r.created) console.log(`[respaldo] ${r.file}`);
   } catch (e) {
     console.error('[respaldo] falló:', e.message);   // un respaldo fallido no detiene el servicio
@@ -55,38 +65,46 @@ function estadoParaUI(s) {
   return { version: s.version, nextFolio: s.nextFolio, corteCerrado: s.corteCerrado, accounts: [...s.accounts.values()] };
 }
 
-function printOne(ticket) {
+// Si la TM-T20II no estaba al arrancar (apagada o desconectada), se vuelve a buscar en cada ticket.
+async function buscarImpresora() {
+  if (impresora || !ventana) return impresora;
+  const lista = await ventana.webContents.getPrintersAsync();
+  impresora = (lista.find((p) => /TM-?T20/i.test(p.name)) || {}).name || null;
+  console.log(`[impresora] ${impresora || 'no encontré la TM-T20II'}`);
+  return impresora;
+}
+
+async function printOne(ticket) {
+  await buscarImpresora();
   if (impresora === 'fake') { console.log(`[impresora falsa] ticket de ${ticket.dest} · ${ticket.header.label}`); return Promise.resolve(); }
   return printOneTicket(ticket, impresora);
 }
 
 app.whenReady().then(async function () {
+  if (!unica) return;   // la otra instancia ya tiene la base abierta
   fs.mkdirSync(cfg.dataDir, { recursive: true });
   const store = openStore(path.join(cfg.dataDir, 'cabo.sqlite'));
   const svc = createPosService({
     store, printOne, clock: () => relojLocal(),
     catalogMap: byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }))
   });
-  let arranque = svc.boot();
+  svc.boot();
   respaldar(store);
 
   ipcMain.handle('pos:boot', function () {
-    return { state: estadoParaUI(arranque.state), pendientes: arranque.pendientes };
+    return { state: estadoParaUI(svc.state()), pendientes: svc.pendientes() };
   });
   ipcMain.handle('pos:state', function () { return estadoParaUI(svc.state()); });
   ipcMain.handle('pos:execute', async function (_e, cmd) {
     const r = await svc.execute(cmd);
-    if (r.ok && cmd.type === 'CloseCorte' && r.events.length) respaldar(store);
+    if (r.ok && cmd.type === 'CloseCorte' && r.events.length) respaldar(store, true);   // incluye la noche
     return r;
   });
   ipcMain.handle('pos:retry', function (_e, jobId) { return svc.retryJob(jobId); });
+  ipcMain.handle('pos:openTurno', function () { return svc.openTurno(); });
 
-  const win = crearVentana();
-  if (!impresora) {
-    const lista = await win.webContents.getPrintersAsync();
-    impresora = (lista.find((p) => /TM-?T20/i.test(p.name)) || {}).name || null;
-    console.log(`[impresora] ${impresora || 'no encontré la TM-T20II'}`);
-  }
+  ventana = crearVentana();
+  buscarImpresora();
   app.on('before-quit', function () { store.close(); });
 });
 app.on('window-all-closed', function () { app.quit(); });
