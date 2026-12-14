@@ -207,14 +207,14 @@ function linea(S, CAT, l) {
 }
 
 // Tickets que no salieron (o no se sabe). Se habla del ticket, no de la impresora.
-function pendientesHtml(jobs) {
+function pendientesHtml(jobs, compacto = false) {
   if (!jobs.length) return '';
   return `<div class="pend-list">${jobs.map((j) => {
     const dest = DEST_TXT[j.dest].toLowerCase();
     const txt = j.estado === 'incierto' ? `No sé si salió el ticket de ${dest}` : `No salió el ticket de ${dest}`;
     const label = j.ticket && j.ticket.header ? j.ticket.header.label : '';
     return `<div class="banner" role="alert">
-      <span><b>${txt}</b> · Nº ${esc(j.folio)}${label ? ' · ' + esc(label) : ''}${j.estado === 'incierto' ? '. Revisa el papel antes de reimprimir.' : ''}</span>
+      <span><b>${txt}</b>${compacto ? '' : ` · Nº ${esc(j.folio)}${label ? ' · ' + esc(label) : ''}`}${j.estado === 'incierto' && !compacto ? '. Revisa el papel antes de reimprimir.' : ''}</span>
       <div class="row"><button class="btn danger" data-act="retry" data-arg="${esc(j.id)}">Reimprimir ${dest}</button><button class="btn quiet" data-act="resolve" data-arg="${esc(j.id)}">Ya salió</button></div>
     </div>`;
   }).join('')}</div>`;
@@ -272,7 +272,7 @@ function detalle(S, CAT, a, faltan) {
       <div class="items">
         ${a.lines.map((l) => { const p = CAT.get(l.pid); return `<div class="ditem"><b class="num">${l.qty}×</b><span class="nm">${esc(l.name)}${p && p.dest === 'barra' ? ' <span class="to-barra">Barra</span>' : ''}${l.notes.length ? `<small>↳ ${esc(l.notes.join(', '))}</small>` : ''}</span><span class="amt num">${fmtMXN(l.qty * l.priceCents)}</span></div>`; }).join('')}
       </div>
-      ${pendientesHtml(faltan)}
+      ${pendientesHtml(faltan, true)}
       <div class="trow big num" style="font-size:30px"><span>Total</span><span>${fmtMXN(total)}</span></div>
       ${abierta ? `
         <button class="btn primary" data-act="cobrar" data-arg="${a.folio}">Cobrar · ${fmtMXN(total)}</button>
@@ -289,7 +289,7 @@ export function viewCorte(S, fechaTxt) {
   const aviso = cerrado
     ? '<div class="notice ok">✓ Corte cerrado. Abre un turno nuevo para seguir vendiendo.</div>'
     : ab.length
-      ? `<div class="notice pend"><span class="spacer"><b>Faltan ${ab.length} cuenta${ab.length === 1 ? '' : 's'} por cobrar:</b> ${ab.map((a) => esc(a.label)).join(', ')}</span><button class="btn ghost" data-act="seeOpen">Ver por cobrar</button></div>`
+      ? `<div class="notice pend"><span class="spacer"><b>${ab.length === 1 ? 'Falta 1 cuenta' : `Faltan ${ab.length} cuentas`} por cobrar:</b> ${ab.map((a) => esc(a.label)).join(', ')}</span><button class="btn ghost" data-act="seeOpen">Ver por cobrar</button></div>`
       : '<div class="notice ok">✓ Todo cobrado. Listo para cerrar</div>';
   const maxTop = Math.max(1, ...r.top.map((p) => p.cents));
   return `
