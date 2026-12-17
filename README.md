@@ -1,5 +1,7 @@
 # Cabo Cantaritos · Sistema de comandas (prototipo de diseño)
 
+> **Empezar rápido:** ver [QUICKSTART.md](QUICKSTART.md) (instalar, correr, probar).
+
 Kiosco táctil para tomar comandas en un restaurante-bar cuya especialidad son los
 **cantaritos**. Hoy es **solo diseño de alta fidelidad** (HTML/CSS/JS sin build).
 Plan: convertirlo después en **Electron + JS**.
