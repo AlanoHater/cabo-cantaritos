@@ -92,7 +92,8 @@ test('M-3: escribir el nombre del cliente con una nota abierta no escribe en la 
 });
 
 test('I-7: con varios tickets sin salir, Enviar sigue a la vista', async () => {
-  const { app, w } = await abrir({ CABO_PRINTER_FALLA: 'barra' });
+  // Un solo destino: el único ticket de cada envío es el de cocina, así que la falla se simula ahí.
+  const { app, w } = await abrir({ CABO_PRINTER_FALLA: 'cocina' });
   for (const n of [2, 3]) {
     await mesa(w, n);
     await w.getByRole('button', { name: 'MED Don Julio 70' }).click();
@@ -102,6 +103,8 @@ test('I-7: con varios tickets sin salir, Enviar sigue a la vista', async () => {
     await expect(w.locator('.who-btn')).toContainText('Elige mesa');
     await w.getByRole('button', { name: 'Cantaritos', exact: true }).click();
   }
+  // Precondición: de verdad hay varios tickets sin salir (uno por envío).
+  await expect(w.getByRole('alert')).toHaveCount(2);
   await mesa(w, 4);
   await w.getByRole('button', { name: 'MED Don Julio 70' }).click();
   const caja = await w.locator('.pad .btn.primary').boundingBox();

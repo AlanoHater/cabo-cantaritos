@@ -1,10 +1,11 @@
 // Ruteo: qué va en el ticket de cocina y qué en el de barra (misma TM-T20II, dos tickets con corte).
 
 // splitByDest(lines, catalogMap) -> { cocina: Line[], barra: Line[] }
-// El destino es por PRODUCTO (catalogMap.get(l.pid).dest), no por categoría.
-export function splitByDest(lines, catalogMap) {
-  // TODO(human): implementa el reparto. Las pruebas de routing.test.js fijan el contrato.
-  throw new Error('splitByDest sin implementar');
+// Decisión de Alan (2026-12-17): un solo destino. Cocina y barra comparten la misma
+// TM-T20II, así que todo sale en un solo ticket de cocina. Se conserva la clave
+// `barra` (vacía) para que buildTickets y la hoja no cambien si algún día se separa.
+export function splitByDest(lines, catalogMap) { // eslint-disable-line no-unused-vars
+  return { cocina: [...lines], barra: [] };
 }
 
 // Arma los tickets a imprimir: solo los destinos con líneas, en el orden pedido.
