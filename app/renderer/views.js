@@ -270,7 +270,7 @@ function detalle(S, CAT, a, faltan) {
       <h3>${esc(a.label)}</h3>
       <div class="meta num"><span class="folio">Nº ${a.folio}</span><span>${esc(a.mesero)}</span><span>${hhmm(a.openedAt)}</span>${abierta ? '' : badge(a)}</div>
       <div class="items">
-        ${a.lines.map((l) => { const p = CAT.get(l.pid); return `<div class="ditem"><b class="num">${l.qty}×</b><span class="nm">${esc(l.name)}${p && p.dest === 'barra' ? ' <span class="to-barra">Barra</span>' : ''}${l.notes.length ? `<small>↳ ${esc(l.notes.join(', '))}</small>` : ''}</span><span class="amt num">${fmtMXN(l.qty * l.priceCents)}</span></div>`; }).join('')}
+        ${a.lines.map((l) => `<div class="ditem"><b class="num">${l.qty}×</b><span class="nm">${esc(l.name)}${l.notes.length ? `<small>↳ ${esc(l.notes.join(', '))}</small>` : ''}</span><span class="amt num">${fmtMXN(l.qty * l.priceCents)}</span></div>`).join('')}
       </div>
       ${pendientesHtml(faltan, true)}
       <div class="trow big num" style="font-size:30px"><span>Total</span><span>${fmtMXN(total)}</span></div>

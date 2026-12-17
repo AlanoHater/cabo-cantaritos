@@ -30,6 +30,10 @@ test('comanda completa: mesa, notas excluyentes, cantarito y enviar', async () =
   const s = await estado(w);
   expect(s.accounts.length).toBe(1);
   expect(s.accounts[0].lines.map((l) => [l.pid, l.notes])).toEqual([['P-011', ['bien cocido']], ['C-tequila-don-julio-70-med', []]]);
+  // Un solo destino: el detalle de la cuenta no marca nada como "Barra".
+  await w.getByRole('button', { name: 'Cuentas', exact: true }).click();
+  await expect(w.locator('.detail')).toContainText('Don Julio 70');
+  await expect(w.locator('.detail')).not.toContainText('Barra');
   await app.close();
 });
 

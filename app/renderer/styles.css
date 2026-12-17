@@ -230,7 +230,6 @@ input, select { font: inherit; color: inherit; }
 .badge.pagada { background: var(--ok-bg); color: var(--ok); }
 .badge.cancelada { background: var(--surface-2); color: var(--gris); }
 .badge.fail { background: var(--err-bg); color: var(--err); }
-.to-barra { color: var(--barra); font-weight: 600; }
 
 /* ============ Encabezados de pantalla ============ */
 .topbar { height: 84px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 20px; }
