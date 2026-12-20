@@ -51,8 +51,13 @@ siga siendo intuitivo. Solo diseño (capa visual), en una rama aparte (`diseno-c
 - **Familias** (columna izquierda, donde hoy están las categorías): solo texto, con la talla
   (CH/MED/GDE) grande. Sin íconos ni colores por familia: el color ya marca estados (seleccionado,
   Enviar, pendiente). Contador de artículos de esa familia que ya están en la comanda.
-- **Subfamilias**: tarjetas grandes que llenan el área (4 → 2×2; 5–6 → 3×2) con cuántas opciones
-  hay y cuántas ya van en la comanda; sin productos, punteada y deshabilitada. Ya elegida, una
+- **Subfamilias**: bento de 3 columnas (`formaBento`): el primer tipo del menú es héroe 2×2, los dos
+  siguientes llenan la columna derecha y el resto va en renglones de 3; un renglón corto estira su
+  última tarjeta (franja 3×1, más baja). La forma depende solo del número de tipos, nunca de ventas,
+  para que cada licor quede donde el mesero lo recuerda. Con 2 tipos (Alimentos), mitad y mitad
+  (2026-12-19: no se sabe cuál sale más; se ajusta cuando el dueño lo diga). Con 1 tipo
+  (Promociones) no hay tarjetas: se entra directo. Cada tarjeta dice cuántas opciones hay (sin
+  precios ni "desde") y cuántas ya van en la comanda; sin productos, punteada y deshabilitada. Ya elegida, una
   miga "‹ Cantaritos MED" arriba de la rejilla regresa a las tarjetas; tocar la familia abierta
   también. Se descartó el desplegable bajo la familia: con 6 subfamilias a ≥52 px no cabe en la
   columna sin scroll.

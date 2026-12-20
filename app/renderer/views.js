@@ -5,7 +5,7 @@ import { accountTotal } from '../domain/ledger.js';
 import { draftTotal } from '../domain/draft.js';
 import { splitByDest } from '../domain/routing.js';
 import { notasPara, MESEROS, MESAS, METODOS, RESTAURANTE, ubicar } from './ui-config.js';
-import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio } from './model.js';
+import { formaBento, mesasOcupadas, hace, resumenCorte, pendientesPorFolio } from './model.js';
 import { I } from './icons.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,11 +92,12 @@ export function viewComanda(S, CAT, NAV) {
   let contenido;
   if (fam.subs.length && !sub) {
     // Paso 1: el tipo de licor (o la sección). Las botellas no se ven hasta elegirlo.
+    const forma = formaBento(fam.subs.length);
     contenido = `<div class="ruta"><h2>${esc(nombreFam)}</h2></div>
-      <div class="tipos ${fam.subs.length > 4 ? 'seis' : ''}">${fam.subs.map((s) => {
+      <div class="tipos ${fam.subs.length > 2 ? 'bento' : 'par'}">${fam.subs.map((s, i) => {
         const n = s.items.length;
         const q = s.items.reduce((a, p) => a + (enComanda[p.id] || 0), 0);
-        return `<button class="tipo" data-act="sub" data-arg="${s.key}" aria-label="${esc(s.label)}" ${n ? '' : 'disabled'}>
+        return `<button class="tipo ${forma[i]}" data-act="sub" data-arg="${s.key}" aria-label="${esc(s.label)}" ${n ? '' : 'disabled'}>
           <b>${esc(s.label)}</b><span class="num">${n ? `${n} ${n === 1 ? 'opción' : 'opciones'}` : 'Aún no hay productos'}</span>
           ${q ? `<span class="qtybadge num">${q}</span>` : ''}</button>`;
       }).join('')}</div>`;

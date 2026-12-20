@@ -62,6 +62,20 @@ export function subAlCambiar(fam, subActual) {
   return fam.subs.some((s) => s.key === subActual) ? subActual : null;
 }
 
+// Forma del bento de tarjetas de tipo (rejilla de 3 columnas). La forma depende solo de cuántos
+// tipos hay y del orden del menú, nunca de ventas: así cada licor queda siempre en el mismo lugar.
+// Con 2 tipos no hay a quién darle prioridad: mitad y mitad (decisión de Alan, 2026-12-19).
+// El primero es héroe (2×2), los dos siguientes llenan la columna derecha y el resto va en
+// renglones de 3; si el último renglón queda corto, su última tarjeta se estira.
+export function formaBento(n) {
+  if (n <= 2) return Array(n).fill('mitad');
+  const forma = ['heroe', ...Array(n - 1).fill('')];
+  const sobran = (n - 3) % 3;
+  if (sobran === 1) forma[n - 1] = 'franja';
+  if (sobran === 2) forma[n - 1] = 'doble';
+  return forma;
+}
+
 export function pendientesPorFolio(jobs) {
   const m = new Map();
   for (const j of jobs) m.set(j.folio, [...(m.get(j.folio) || []), j]);

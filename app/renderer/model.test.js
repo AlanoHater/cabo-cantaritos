@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio, crearDeshacer, armarFamilias, subAlCambiar } from './model.js';
+import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio, crearDeshacer, armarFamilias, subAlCambiar, formaBento } from './model.js';
 import { NOTAS_POR_CAT, METODOS, FAMILIAS, SUBFAMILIAS, EXCLUYENTES, notasPara, ubicar } from './ui-config.js';
 import { toggleNote } from '../domain/draft.js';
 import { buildCatalog, byId } from '../domain/catalog.js';
@@ -119,6 +119,18 @@ test('ui-config: el hielo es excluyente y la botella no ofrece notas de cantarit
   const M = byId(CATALOGO);
   assert.deepEqual(notasPara(M.get('C-whisky-macallan-12-botella')), []);
   assert.ok(notasPara(M.get('C-whisky-macallan-12-shot')).length > 0);
+});
+
+test('formaBento: héroe 2×2, columna derecha y renglones de 3 sin huecos; con 2, mitad y mitad', () => {
+  assert.deepEqual(formaBento(2), ['mitad', 'mitad']);
+  assert.deepEqual(formaBento(3), ['heroe', '', '']);
+  assert.deepEqual(formaBento(4), ['heroe', '', '', 'franja']);
+  assert.deepEqual(formaBento(5), ['heroe', '', '', '', 'doble']);
+  assert.deepEqual(formaBento(6), ['heroe', '', '', '', '', '']);
+  assert.deepEqual(formaBento(7), ['heroe', '', '', '', '', '', 'franja']);
+  // Celdas ocupadas = 3 columnas × renglones completos (nunca queda un hueco).
+  const area = { heroe: 4, franja: 3, doble: 2, '': 1 };
+  for (let n = 3; n <= 12; n++) assert.equal(formaBento(n).reduce((a, c) => a + area[c], 0) % 3, 0, `n=${n}`);
 });
 
 test('subAlCambiar: conserva la subfamilia si existe; si no, ninguna (se ven las tarjetas)', () => {

@@ -22,6 +22,27 @@ test('las botellas no se ven hasta elegir el licor; la miga y la familia abierta
   await app.close();
 });
 
+test('bento: Tequila es la tarjeta grande en el mismo lugar; Alimentos va mitad y mitad', async () => {
+  const { app, w } = await abrir();
+  const caja = async (n) => boton(w, n).boundingBox();
+  const ch = { teq: await caja('Tequila'), mez: await caja('Mezcal'), rvg: await caja('Ron Vodka Gin') };
+  await expect(boton(w, 'Tequila')).toHaveClass(/heroe/);
+  await expect(boton(w, 'Sabores')).toHaveClass(/franja/);
+  await ir(w, 'Licores y cerveza');
+  await expect(boton(w, 'Tequila')).toHaveClass(/heroe/);
+  for (const [k, n] of [['teq', 'Tequila'], ['mez', 'Mezcal'], ['rvg', 'Ron Vodka Gin']]) {
+    // Memoria del mesero: tocar donde estaba en CH cae en la misma tarjeta en Licores.
+    const b = await caja(n), cx = ch[k].x + ch[k].width / 2, cy = ch[k].y + ch[k].height / 2;
+    expect(cx > b.x && cx < b.x + b.width && cy > b.y && cy < b.y + b.height, n).toBe(true);
+  }
+  await ir(w, 'Alimentos y sin alcohol');
+  const [c, o] = [await caja('Comida y snacks'), await caja('Otros')];
+  expect(c.width).toBeCloseTo(o.width, 0);     // menos de medio píxel (redondeo de 1fr)
+  expect(c.height).toBeCloseTo(o.height, 0);
+  expect(c.y).toBeCloseTo(o.y, 0);
+  await app.close();
+});
+
 test('cambiar de talla conserva el licor; una familia que no lo tiene muestra sus tarjetas', async () => {
   const { app, w } = await abrir();
   await ir(w, 'Mezcal', 'Cantaritos MED');

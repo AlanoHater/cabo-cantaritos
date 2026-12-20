@@ -142,8 +142,21 @@ input, select { font: inherit; color: inherit; }
 
 /* Paso 1: el tipo de licor o la sección, en tarjetas que llenan el área (es lo único que hay que
    decidir ahí). 4 → 2×2; 5 o 6 → 3×2. */
-.tipos { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(140px, 1fr); gap: 10px; }
-.tipos.seis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Bento: forma fija por número de tipos (formaBento en model.js). El tamaño no es decoración:
+   el héroe es el primero del menú y cada licor conserva su lugar entre tallas y familias. */
+.tipos { flex: 1; min-height: 0; display: grid; gap: 10px; }
+.tipos.bento { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(96px, 1fr); }
+.tipos.par { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+.tipo.heroe { grid-column: span 2; grid-row: span 2; padding: 24px 26px 20px; }
+.tipo.heroe b { font-size: 56px; letter-spacing: .02em; }
+.tipo.heroe > span:not(.qtybadge) { font-size: 20px; }
+.tipo.doble { grid-column: span 2; }
+/* Una franja es lo que sobra al final: su renglón es más bajo para no regalarle espacio vacío. */
+.tipos.bento:has(> .franja) { grid-template-rows: repeat(2, minmax(0, 1fr)) minmax(96px, .5fr); }
+.tipo.franja { grid-column: span 3; flex-direction: row; align-items: center; }
+.tipo.franja b { padding-right: 0; }
+.tipo.franja > span:not(.qtybadge) { margin-right: 52px; }
+.tipo.mitad b { font-size: 40px; }
 .tipo { position: relative; background: var(--blanco); border: 1px solid var(--control); border-radius: 14px; padding: 18px 20px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .08s; }
 .tipo:active { transform: scale(.98); background: var(--sel-tint); }
 .tipo b { font-size: 26px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .03em; line-height: 1.02; color: var(--tinta); padding-right: 36px; }
