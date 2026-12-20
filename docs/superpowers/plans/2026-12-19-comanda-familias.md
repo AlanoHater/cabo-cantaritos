@@ -101,6 +101,6 @@
 ### Task 4: Documentación, revisión y push
 
 - [ ] README §3: la matriz queda reemplazada por decisión del cliente (2026-12-19); quitar "pestañas que filtran grupos" de rechazadas con la nota; preguntas abiertas nuevas (Sabores, Promociones, comensales, Modificador).
-- [ ] Capturas día y noche en `docs/presentacion/capturas/` (`9-familias-dia.png`, `10-familias-noche.png`).
+- [x] Capturas día y noche en `docs/presentacion/capturas/` (`9-familias-dia.png`, `10-familias-noche.png`).
 - [ ] Revisión con varios lentes (visual, accesibilidad/contraste, regresiones, fidelidad al flujo del cliente); corregir lo confirmado.
 - [ ] `git push -u origin diseno-comanda-familias`.

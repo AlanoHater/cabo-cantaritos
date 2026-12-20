@@ -4,8 +4,8 @@ import { createPosService } from './pos-service.js';
 import { openStore } from '../store/event-store.js';
 import { emptyDraft, setTarget, addItem } from '../domain/draft.js';
 import { buildCatalog, byId } from '../domain/catalog.js';
-import { KITCHEN } from '../domain/menu-cocina.js';
-import { BAR_MENU } from '../domain/menu-cantaritos.js';
+import { KITCHEN } from '../domain/fixtures/menu-cocina-prueba.js';
+import { BAR_MENU } from '../domain/fixtures/menu-cantaritos-prueba.js';
 
 const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
 const clock = () => '2026-12-14T19:05:00-06:00';

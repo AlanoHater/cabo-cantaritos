@@ -1,8 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { splitByDest, buildTickets } from './routing.js';
 import { buildCatalog, byId } from './catalog.js';
-import { KITCHEN } from './menu-cocina.js';
-import { BAR_MENU } from './menu-cantaritos.js';
+import { KITCHEN } from './fixtures/menu-cocina-prueba.js';
+import { BAR_MENU } from './fixtures/menu-cantaritos-prueba.js';
 
 const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
 // Arrachera (cocina), Cantarito MED (barra), Agua de horchata (Bebidas, pero override → cocina)

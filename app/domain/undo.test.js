@@ -2,8 +2,8 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { initialState, decide as decideRaw, apply, replay } from './ledger.js';
 import { emptyDraft, setTarget, addItem } from './draft.js';
 import { buildCatalog, byId } from './catalog.js';
-import { KITCHEN } from './menu-cocina.js';
-import { BAR_MENU } from './menu-cantaritos.js';
+import { KITCHEN } from './fixtures/menu-cocina-prueba.js';
+import { BAR_MENU } from './fixtures/menu-cantaritos-prueba.js';
 
 const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
 // Las pruebas de la fase 1 usan este atajo con el catálogo; las de la fase 2 llaman a decideRaw.

@@ -58,15 +58,27 @@ siga siendo intuitivo. Solo diseño (capa visual), en una rama aparte (`diseno-c
   columna sin scroll.
 - **Productos**: rejilla de botones; marca grande, precio chico; ×N si ya está en la comanda;
   agotado punteado como hoy.
-- **Ubicación de productos** (supuestos provisionales en `ui-config.js`):
-  - Cantaritos CH/MED/GDE → Tequila · Mezcal · Ron, Vodka y Gin · Sabores (Whisky no tiene cantarito).
-  - Shots → Licores y cerveza, con las mismas subfamilias + Whisky; Cerveza y Cócteles también ahí.
-  - Alimentos y sin alcohol → Entradas · Platos fuertes · Postres · Bebidas sin alcohol.
-  - Promociones → vacía hasta tener datos.
+- **Ubicación de productos** (`ui-config.js`, siguiendo las secciones del menú impreso real):
+  - Cantaritos CH/MED/GDE → Tequila · Mezcal · Ron Vodka Gin · Sabores (Whisky no tiene cantarito).
+  - Licores y cerveza → shots de esas cuatro, Whisky (shot y botella, cada botón dice cuál) y Cerveza.
+  - Alimentos y sin alcohol → Comida y snacks · Otros (sin alcohol, vasos preparados, carajillo).
+  - Promociones → Shots (cada paquete es un producto: "Azulitos ×4"), Litros y Micheladas LT
+    (vacías: el menú solo dice "desde").
 - **Repetir último**: dice qué va a repetir; apagado si no hay nada que repetir.
 - **×Cantidad**: elige N y el siguiente producto que toques entra N veces.
 - Se quita la matriz marca × tamaño y la franja de favoritos (el flujo nuevo las reemplaza;
   siguen en el historial de git y en `fase3-ui-produccion`).
+
+## Identidad visual (2026-12-19, con el menú real)
+
+Tomada del menú impreso: carbón, títulos condensados en mayúsculas, renglones rayados.
+- **Carbón** (de día) / **crema** (de noche) = selección, riel y "dónde estás" (barra de la
+  familia, la pantalla y la fila elegida).
+- **Dorado** = marca, solo en letras: logo y títulos de noche. Nunca relleno, barra ni cifra: el
+  ámbar de pendiente se le parece (1.1–1.5:1), así que los separa la forma, no el tono.
+- **Rosa mexicano** solo para Enviar y Cobrar. Los estados (ámbar, verde azulado, bermellón) no cambian.
+- Menú real en `domain/menu-*.js`; las pruebas del dominio usan un menú congelado en
+  `domain/fixtures/` para no romperse cuando cambie un precio.
 
 ## Queda para quien construye
 
@@ -75,6 +87,8 @@ siga siendo intuitivo. Solo diseño (capa visual), en una rama aparte (`diseno-c
 
 ## Preguntas abiertas para el cliente
 
-- ¿Qué son los "Sabores" (productos o una nota del cantarito)? ¿Qué hay en Promociones?
-- ¿Los shots y la cerveza van en "Licores y cerveza"? ¿Y los cócteles?
+- Precios de Litros (AMF, Long Island, Palomas, Margaritas, Cubas) y Micheladas LT.
+- El renglón de Tequila debajo de Herradura Ultra ($165/$420/$1,790/$100) y si la columna sigue.
+- Confirmar Reserva de la Familia Añejo Cristalino shot ($310) y Bushmills 10 shot ($150).
+- ¿Los shots y la cerveza van en "Licores y cerveza"?
 - ¿Usan comensales para dividir la cuenta? ¿Qué hace "Modificador" en su operación?

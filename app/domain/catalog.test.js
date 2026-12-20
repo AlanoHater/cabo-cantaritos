@@ -1,7 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { buildCatalog, byId, slug } from './catalog.js';
-import { KITCHEN } from './menu-cocina.js';
-import { BAR_MENU } from './menu-cantaritos.js';
+import { KITCHEN } from './fixtures/menu-cocina-prueba.js';
+import { BAR_MENU } from './fixtures/menu-cantaritos-prueba.js';
 
 const cat = buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }); const m = byId(cat);
 

@@ -1,10 +1,14 @@
-// Menú de licores / cantaritos (copiado de comandas/menu-cantaritos.js como módulo ESM).
-// Transcrito a mano de una foto del menú de pared (baja resolución).
-// ⚠ VERIFICAR CONTRA LA LISTA OFICIAL antes de usar en producción:
-//   - Los renglones marcados con `check: true` se leían con dificultad.
-//   - Al final de la columna TEQUILA hay ~6 renglones tapados/ilegibles en la foto
-//     (desde "Milagro…"): NO se incluyeron.
-// Columnas del menú: CH (chico), MED (mediano), GDE (grande), SHOT. null = no se ofrece.
+// Menú de licores / cantaritos de Cabo Cantaritos.
+// Transcrito de las fotos del menú impreso (2026-12-19) por tres lecturas independientes que
+// coincidieron en todos los precios; los desacuerdos se revisaron a mano.
+// ⚠ VERIFICAR con el dueño:
+//   - `check: true` = renglón al pie de la foto, inclinado (Herradura) o con una marca encima
+//     (Reserva Familia Añejo Cristalino, shot) o tapado en parte en la foto (Bushmills 10, shot $150).
+//     Se asignó siguiendo las franjas rayadas.
+//   - La columna de TEQUILA sigue abajo de Herradura Ultra: hay al menos un renglón más
+//     ($165 / $420 / $1,790 / $100) cuyo nombre no sale en la foto. NO se incluyó.
+// Columnas: CH, MED, GDE (cantarito), SHOT, y BOTELLA solo en whisky. null = no se ofrece.
+// Los nombres se abrevian solo para caber en el botón ("Trad.", "Reserva Familia", sin "Tequila").
 export const BAR_MENU = (function () {
   const T = (name, ch, med, gde, shot, extra = {}) => ({ name, ch, med, gde, shot, ...extra });
   return {
@@ -12,85 +16,112 @@ export const BAR_MENU = (function () {
       { key: 'ch', label: 'CH', long: 'Chico' },
       { key: 'med', label: 'MED', long: 'Mediano' },
       { key: 'gde', label: 'GDE', long: 'Grande' },
-      { key: 'shot', label: 'SHOT', long: 'Shot' }
+      { key: 'shot', label: 'SHOT', long: 'Shot' },
+      { key: 'botella', label: 'BOTELLA', long: 'Botella' }
     ],
     groups: [
       { key: 'tequila', name: 'Tequila', items: [
-        T('José Cuervo Especial', 115, 265, 1100, 55),
-        T('José Cuervo Trad. Reposado', 125, 290, 1290, 70),
-        T('José Cuervo Trad. Plata', 125, 290, 1290, 70),
-        T('José Cuervo Trad. Cristalino', 175, 440, 1710, 110),
-        T('Azul Centenario', 120, 280, 1220, 65),
-        T('Gran Centenario Plata', 125, 290, 1290, 70),
-        T('Gran Centenario Reposado', 125, 290, 1290, 70),
-        T('Gran Centenario Añejo', 180, 460, 1710, 110),
-        T('Gran Centenario 40', 165, 410, 1520, 90, { check: true }),
-        T('Maestro Tequil. Blanco', 160, 395, 1520, 90),
-        T('Maestro Tequil. Reposado', 175, 440, 1710, 115),
-        T('Maestro Tequil. Añejo', 205, 520, 2190, 140),
-        T('Maestro Dobel Diamante', 195, 495, 1980, 135),
-        T('Maestro Dobel 50', null, null, null, 350),
-        T('1800 Blanco', 155, 375, 1420, 85),
-        T('1800 Reposado', 165, 410, 1490, 100),
-        T('1800 Añejo', 190, 480, 1790, 120),
-        T('1800 Añejo Cristalino', 205, 515, 1970, 140),
-        T('Reserva Familia Platino', 205, 515, 2090, 135),
-        T('Reserva Familia Reposado', 285, 785, 3150, 180),
-        T('Reserva Familia Extra Añejo', null, null, null, 295),
-        T('Patrón Silver', 205, 515, 2090, 140),
-        T('Patrón Reposado', 215, 555, 2270, 150),
-        T('Casa Dragones Blanco', 325, 835, 3480, 195),
-        T('Don Julio Blanco', 170, 425, 1640, 105),
-        T('Don Julio Reposado', 185, 470, 1790, 120),
-        T('Don Julio Añejo', 215, 555, 2270, 145),
-        T('Don Julio 70', 210, 535, 2190, 140),
-        T('Don Julio 1942', 415, 1165, 4650, 275),
-        T('7 Leguas Blanco', 160, 395, 1690, 90, { check: true }),
-        T('7 Leguas Reposado', 170, 425, 1840, 110, { check: true }),
-        T('7 Leguas Añejo', 195, 495, 1980, 135, { check: true }),
-        T('Hornitos Plata', 130, 295, 1170, 70),
-        T('Hornitos Reposado', 135, 305, 1390, 75, { check: true })
+        T('José Cuervo Especial', 135, 325, 1390, 80),
+        T('José Cuervo Trad. Reposado', 155, 375, 1690, 100),
+        T('José Cuervo Trad. Plata', 155, 375, 1690, 100),
+        T('José Cuervo Trad. Cristalino', 185, 465, 1890, 125),
+        T('Azul Centenario', 145, 360, 1450, 90),
+        T('Gran Centenario Plata', 145, 360, 1450, 90),
+        T('Gran Centenario Reposado', 145, 360, 1450, 90),
+        T('Gran Centenario Añejo', 205, 515, 1990, 140),
+        T('Gran Centenario Añejo Cristalino', 380, 950, 4590, 280),
+        T('Gran Centenario Leyenda', 540, 1350, 6440, 390),
+        T('Maestro Dobel Blanco', 190, 480, 1990, 140),
+        T('Maestro Dobel Reposado', 195, 495, 2040, 145),
+        T('Maestro Dobel Añejo', 260, 665, 2590, 190),
+        T('Maestro Dobel Diamante', 225, 590, 2190, 165),
+        T('Maestro Dobel Humito', 190, 480, 1990, 140),
+        T('Maestro Dobel Pavito', 285, 785, 2820, 190),
+        T('Maestro Dobel 50', 540, 1350, 6440, 395),
+        T('Maestro Atelier', 860, 2150, 9290, 660),
+        T('1800 Blanco', 180, 460, 1740, 130),
+        T('1800 Reposado', 190, 480, 1840, 140),
+        T('1800 Añejo', 220, 570, 2090, 160),
+        T('1800 Añejo Cristalino', 260, 665, 2450, 190),
+        T('1800 Milenio', 590, 1475, 6990, 430),
+        T('Reserva Familia Platino', 285, 755, 2720, 185),
+        T('Reserva Familia Reposado', 305, 810, 3150, 200),
+        T('Reserva Familia Extra Añejo', 590, 1475, 6990, 430),
+        T('Reserva Familia Añejo Cristalino', 420, 1050, 4990, 310, { check: true }),
+        T('Patrón Silver', 220, 570, 2270, 160),
+        T('Patrón Reposado', 240, 605, 2420, 170),
+        T('Clase Azul Blanco', 560, 1400, 6990, 400),
+        T('Clase Azul Reposado', 680, 1700, 7690, 480),
+        T('Casa Dragones Blanco', 400, 990, 4690, 295),
+        T('Don Julio Blanco', 210, 540, 1990, 145),
+        T('Don Julio Reposado', 220, 570, 2290, 155),
+        T('Don Julio Añejo', 295, 795, 2990, 195),
+        T('Don Julio 70', 295, 795, 2990, 195),
+        T('Don Julio 1942', 670, 1675, 7240, 470),
+        T('Casamigos Blanco', 220, 570, 2290, 155),
+        T('Casamigos Reposado', 240, 605, 2420, 170),
+        T('Casamigos Añejo', 305, 815, 3090, 205),
+        T('7 Leguas Blanco', 210, 540, 2290, 150),
+        T('7 Leguas Reposado', 240, 605, 2420, 170),
+        T('Hornitos Plata', 150, 365, 1590, 95),
+        T('Hornitos Reposado', 155, 385, 1690, 100),
+        T('Herradura Plata', 205, 515, 2290, 140, { check: true }),
+        T('Herradura Reposado', 215, 555, 2490, 145, { check: true }),
+        T('Herradura Ultra', 285, 785, 2920, 190, { check: true })
       ] },
       { key: 'mezcal', name: 'Mezcal', items: [
-        T('400 Conejos', 165, 410, 1640, 105),
-        T('400 Conejos Reposado', 180, 460, 1890, 120),
-        T('400 Conejos Tobalá', 205, 515, 1990, 125),
-        T('Creyente Joven', 205, 515, 1990, 125),
-        T('Montelobos Espadín', 205, 515, 1990, 125),
-        T('Montelobos Pechuga', null, null, null, 250),
-        T('Los Danzantes Joven', 255, 675, 2760, 160),
-        T('Los Danzantes Reposado', 335, 895, 3660, 210),
-        T('Alipús San Andrés', 215, 555, 2270, 140),
-        T('Alipús San Juan', 210, 535, 2180, 135),
-        T('Alipús San Miguel', 255, 675, 2790, 175)
+        T('400 Conejos Joven', 185, 465, 1890, 130),
+        T('400 Conejos Reposado', 195, 495, 2040, 135),
+        T('400 Conejos Añejo', 260, 665, 2490, 180),
+        T('400 Conejos Tobalá', 215, 555, 2190, 145),
+        T('400 Conejos Cuishe', 215, 555, 2190, 145),
+        T('Creyente Espadín', 215, 555, 2190, 145),
+        T('Creyente Cristalino', 225, 590, 2290, 155),
+        T('Creyente Tobalá', 315, 845, 3190, 210),
+        T('Creyente Cuishe', 315, 845, 3190, 210),
+        T('Montelobos Espadín', 215, 555, 2190, 145),
+        T('Montelobos Pechuga', 460, 1150, 5590, 340),
+        T('Los Danzantes Joven', 320, 865, 3290, 220),
+        T('Los Danzantes Reposado', 380, 950, 4590, 280),
+        T('Alipús San Andrés', 315, 845, 3190, 210),
+        T('Alipús San Juan', 315, 845, 3190, 210),
+        T('Alipús San Baltazar', 315, 845, 3190, 210),
+        T('Alipús San Miguel', 400, 990, 4690, 295),
+        T('Mitre Espadín Artesanal', 225, 590, 2390, 155)
       ] },
-      { key: 'ron', name: 'Ron', items: [
-        T('Matusalem Platino', 125, 290, 1190, 65),
-        T('Matusalem Clásico', null, null, null, 70, { check: true }),
-        T('Kraken Black', null, null, null, 65, { check: true }),
-        T('Kraken Ghost', 125, 290, 1190, 60, { check: true }),
-        T('Capitán Morgan', null, null, null, 60, { check: true }),
-        T('Bacardí Blanco', 125, 290, 1190, 60, { check: true })
+      { key: 'rvg', name: 'Ron Vodka Gin', items: [
+        T('Ron Matusalem Platino', 140, 360, 1420, 85),
+        T('Ron Matusalem Clásico', 150, 375, 1490, 95),
+        T('Capitán Morgan', 135, 325, 1390, 80),
+        T('Bacardí Blanco', 140, 360, 1420, 85),
+        T('Zacapa Solera 23', 325, 865, 3290, 220),
+        T('Absolut', 140, 360, 1420, 85),
+        T('Stolichnaya', 140, 360, 1420, 85),
+        T('Tito\'s', 205, 515, 2290, 135),
+        T('Grey Goose', 235, 615, 2490, 160),
+        T('Boodles', 175, 440, 1740, 105),
+        T('Bombay Sapphire', 205, 515, 2290, 130),
+        T('Hendrick\'s', 265, 680, 2740, 170)
       ] },
-      { key: 'vodka', name: 'Vodka y Gin', items: [
-        T('Gotland', 120, 275, 1190, 55),
-        T('Stolichnaya', 135, 315, 1390, 75),
-        T("Tito's", 185, 470, 2190, 120),
-        T('Grey Goose', 195, 495, 2290, 125),
-        T('Smirnoff Tamarindo', 125, 290, 1150, 55),
-        T('Boodles', 165, 405, null, 90, { check: true }),
-        T('Bombay Sapphire', 185, 470, null, 110, { check: true }),
-        T("Hendrick's", 210, 535, null, 135, { check: true })
+      { key: 'sabores', name: 'Sabores', items: [
+        T('José Cuervo Especial Fresa Picosa', 140, 360, 1420, 80),
+        T('Azul Baby Mango', 140, 360, 1420, 80),
+        T('Gran Malo', 140, 360, 1420, 80),
+        T('Smirnoff Tamarindo / Guava', 135, 325, 1350, 75),
+        T('Absolut Sabores', 140, 360, 1420, 85),
+        T('Bacardí Sabores', 135, 325, 1350, 80)
       ] },
       { key: 'whisky', name: 'Whisky', items: [
-        T('Johnnie Walker Red Label', null, null, null, 75),
-        T('Johnnie Walker Black Label', null, null, null, 145),
-        T('Macallan 12', null, null, null, 210),
-        T('Glenfiddich 12', null, null, null, 140),
-        T('Bushmills Black Bush', null, null, null, 110),
-        T("Jack Daniel's", null, null, null, 90),
-        T("Jack Daniel's Honey", null, null, null, 90),
-        T("Maker's Mark", null, null, null, 110)
+        T('Johnnie Walker Red Label', null, null, null, 90, { botella: 1390 }),
+        T('Johnnie Walker Black Label', null, null, null, 195, { botella: 2990 }),
+        T('Macallan 12', null, null, null, 290, { botella: 4490 }),
+        T('Glenfiddich 12', null, null, null, 210, { botella: 3190 }),
+        T('Bushmills Black Bush', null, null, null, 125, { botella: 1890 }),
+        T('Bushmills 10', null, null, null, 150, { botella: 2290, check: true }),
+        T('Jack Daniel\'s', null, null, null, 110, { botella: 1690 }),
+        T('Jack Daniel\'s Honey', null, null, null, 110, { botella: 1690 }),
+        T('Jack Daniel\'s Apple', null, null, null, 110, { botella: 1690 }),
+        T('Maker\'s Mark', null, null, null, 120, { botella: 1820 })
       ] }
     ]
   };

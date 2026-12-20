@@ -4,7 +4,7 @@ import { fmtMXN } from '../domain/money.js';
 import { accountTotal } from '../domain/ledger.js';
 import { draftTotal } from '../domain/draft.js';
 import { splitByDest } from '../domain/routing.js';
-import { NOTAS_POR_CAT, MESEROS, MESAS, METODOS, RESTAURANTE, ubicar } from './ui-config.js';
+import { notasPara, MESEROS, MESAS, METODOS, RESTAURANTE, ubicar } from './ui-config.js';
 import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio } from './model.js';
 import { I } from './icons.js';
 
@@ -100,13 +100,15 @@ export function viewComanda(S, CAT, NAV) {
       }).join('')}</div>`;
   } else {
     // Paso 2: las marcas. La miga regresa a las tarjetas; tocar la familia también.
+    // Si conviven tallas (whisky: shot y botella), cada botón dice la suya.
+    const mezcla = sub && new Set(sub.items.map((p) => p.size)).size > 1;
     const botones = (sub ? sub.items : []).map((p) => {
       const q = enComanda[p.id];
       // Cantarito: la talla ya la dice la familia; el botón muestra solo la marca, como su POS.
       const aria = p.brand ? ` aria-label="${p.size.toUpperCase()} ${esc(p.brand)}"` : '';
       return `<button class="prod ${p.available ? '' : 'off'} ${q ? 'in' : ''}" data-act="add" data-arg="${p.id}"${aria}>
           <span class="n">${esc(p.brand || p.name)}</span>
-          <span class="p num">${precioCorto(p.priceCents)}</span>
+          <span class="p num">${precioCorto(p.priceCents)}${mezcla ? `<span class="tam-tag">${esc(p.size)}</span>` : ''}</span>
           ${!p.available ? '<span class="tag">Agotado</span>' : q ? `<span class="qtybadge num">${q}</span>` : ''}
         </button>`;
     }).join('');
@@ -206,7 +208,7 @@ function hoja(S, CAT) {
 function linea(S, CAT, l) {
   const p = CAT.get(l.pid);
   const editando = S.editing === l.id;
-  const opciones = NOTAS_POR_CAT[p.cat] || [];
+  const opciones = notasPara(p);
   const propias = l.notes.filter((x) => !opciones.includes(x));
   return `
     <div class="line ${S.just === l.id ? 'just' : ''}" data-line="${l.id}">

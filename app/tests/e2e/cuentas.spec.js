@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { abrir, enviar, estado, ir, ALIM } from './helpers.js';
+import { abrir, enviar, estado, ir, ALIM, COMIDA } from './helpers.js';
 
 test('cobrar con método, deshacer y agregar más a una cuenta abierta', async () => {
   const { app, w } = await abrir();
-  await enviar(w, 1, 'Entradas', 'Guacamole');
-  await enviar(w, 2, 'Postres', 'Flan');
+  await enviar(w, 1, COMIDA, 'Guacamole');
+  await enviar(w, 2, COMIDA, 'Papas');
   await w.getByRole('button', { name: 'Cuentas', exact: true }).click();
   await expect(w.locator('.detail h3')).toHaveText('Mesa 1');            // la más antigua primero
   await w.getByRole('button', { name: /^Cobrar · \$120\.00/ }).click();
@@ -18,29 +18,29 @@ test('cobrar con método, deshacer y agregar más a una cuenta abierta', async (
   expect(s.accounts.find((a) => a.folio === '0001').estado).toBe('abierta');
   // agregar más a Mesa 2
   await w.locator('.trow-d', { hasText: 'Mesa 2' }).click();
-  await expect(w.locator('.detail')).toContainText('Flan');
+  await expect(w.locator('.detail')).toContainText('Papas');
   await w.getByRole('button', { name: '+ Agregar más' }).click();
   await expect(w.locator('.adding')).toHaveText('Agregando a esta cuenta');
-  await ir(w, ALIM, 'Postres');
-  await w.getByRole('button', { name: /^Churros/ }).click();
+  await ir(w, ALIM, COMIDA);
+  await w.getByRole('button', { name: /^Salchichas/ }).click();
   await w.getByRole('button', { name: /^Enviar 1 nuevo · Mesa 2/ }).click();
   await expect(w.locator('.who-btn')).toContainText('Elige mesa');
   s = await estado(w);
   expect(s.accounts.length).toBe(2);
-  expect(s.accounts.find((a) => a.folio === '0002').lines.map((l) => l.name)).toEqual(['Flan', 'Churros']);
+  expect(s.accounts.find((a) => a.folio === '0002').lines.map((l) => l.name)).toEqual(['Papas', 'Salchichas']);
   await app.close();
 });
 
 test('elegir una mesa ocupada ofrece agregar a su cuenta', async () => {
   const { app, w } = await abrir();
-  await enviar(w, 4, 'Entradas', 'Nachos');
+  await enviar(w, 4, COMIDA, 'Nachos naturales');
   await w.locator('.who-btn').click();
   await expect(w.getByRole('button', { name: 'Mesa 4', exact: true })).toContainText('Ocupada');
   await w.getByRole('button', { name: 'Mesa 4', exact: true }).click();
   await expect(w.locator('.prompt')).toContainText('Mesa 4 ya tiene una cuenta abierta');
-  await expect(w.locator('.sec.sent ~ .line.done')).toContainText('Nachos');   // QA 10: se ve lo ya enviado
+  await expect(w.locator('.sec.sent ~ .line.done')).toContainText('Nachos naturales');   // QA 10: se ve lo ya enviado
   await w.getByRole('button', { name: /^Agregar a Nº 0001/ }).click();
-  await w.getByRole('button', { name: /^Esquites/ }).click();
+  await w.getByRole('button', { name: /^Totopos/ }).click();
   await w.getByRole('button', { name: /^Enviar 1 nuevo · Mesa 4/ }).click();
   await expect(w.locator('.who-btn')).toContainText('Elige mesa');
   const s = await estado(w);

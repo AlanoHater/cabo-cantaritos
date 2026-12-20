@@ -92,6 +92,9 @@ app.whenReady().then(async function () {
   fs.mkdirSync(cfg.dataDir, { recursive: true });
   const store = openStore(path.join(cfg.dataDir, 'cabo.sqlite'));
   const catalogo = buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU });
+  // CABO_AGOTADOS=P-052,P-001 marca esos productos como agotados (pruebas E2E: el menú real no trae ninguno).
+  const agotados = new Set((process.env.CABO_AGOTADOS || '').split(',').filter(Boolean));
+  for (const p of catalogo) if (agotados.has(p.id)) p.available = false;
   const svc = createPosService({ store, printOne, clock: () => relojLocal(), catalogMap: byId(catalogo) });
   svc.boot();
   respaldar(store);

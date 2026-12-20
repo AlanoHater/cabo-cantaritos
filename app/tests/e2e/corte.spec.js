@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { abrir, enviar, estado } from './helpers.js';
+import { abrir, enviar, estado, COMIDA } from './helpers.js';
 
 test('corte: no cierra con abiertas, cierra al cobrar y abre turno nuevo', async () => {
   const { app, w } = await abrir();
-  await enviar(w, 3, 'Entradas', 'Guacamole');
+  await enviar(w, 3, COMIDA, 'Guacamole');
   await w.getByRole('button', { name: 'Corte', exact: true }).click();
   await expect(w.locator('.notice.pend')).toContainText('Mesa 3');
   await expect(w.getByRole('button', { name: /^Cerrar corte/ })).toBeDisabled();
@@ -20,7 +20,7 @@ test('corte: no cierra con abiertas, cierra al cobrar y abre turno nuevo', async
   await w.getByRole('button', { name: 'Abrir turno nuevo' }).click();
   await w.getByRole('button', { name: 'Cuentas', exact: true }).click();
   await expect(w.getByRole('button', { name: /^Por cobrar/ })).toContainText('0');
-  await enviar(w, 4, 'Entradas', 'Nachos');
+  await enviar(w, 4, COMIDA, 'Nachos naturales');
   const s = await estado(w);
   expect(s.accounts.map((a) => a.folio)).toEqual(['0002']);
   await app.close();

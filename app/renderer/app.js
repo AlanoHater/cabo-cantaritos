@@ -135,10 +135,10 @@ function render() {
 const linea = (id) => S.draft.lines.find((l) => l.id === Number(id));
 const nombre = (pid) => CAT.get(pid).name;
 
-// GDE es caro (4–10× un CH): en vez de confirmar, se ofrece deshacer. Con ×N, un solo Deshacer
-// quita las N piezas.
+// GDE y botella son caros (GDE 4–10× un CH; botella ~15× su shot, y salen juntos en Whisky):
+// en vez de confirmar, se ofrece deshacer. Con ×N, un solo Deshacer quita las N piezas.
 function avisoCaro(p, n) {
-  if (p.size !== 'gde') return null;
+  if (p.size !== 'gde' && p.size !== 'botella') return null;
   return `Agregado: ${n > 1 ? n + ' × ' : ''}${esc(p.name)} · ${fmtMXN(p.priceCents * n)}`;
 }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio, crearDeshacer, armarFamilias, subAlCambiar } from './model.js';
-import { NOTAS_POR_CAT, METODOS, FAMILIAS, SUBFAMILIAS, ubicar } from './ui-config.js';
+import { NOTAS_POR_CAT, METODOS, FAMILIAS, SUBFAMILIAS, EXCLUYENTES, notasPara, ubicar } from './ui-config.js';
+import { toggleNote } from '../domain/draft.js';
 import { buildCatalog, byId } from '../domain/catalog.js';
 import { KITCHEN } from '../domain/menu-cocina.js';
 import { BAR_MENU } from '../domain/menu-cantaritos.js';
@@ -88,12 +89,34 @@ test('armarFamilias: CH · Tequila trae solo cantaritos chicos de tequila, en el
   assert.ok(items.some((p) => p.id === 'C-tequila-patron-reposado-ch'));
 });
 
-test('armarFamilias: ron y vodka/gin juntos; whisky solo en Licores (no tiene cantarito)', () => {
-  const rvg = sub('med', 'rvg').items.map((p) => p.group);
-  assert.ok(rvg.includes('ron') && rvg.includes('vodka'));
+test('armarFamilias: whisky solo en Licores, en shot y botella; Licores no tiene cantaritos', () => {
+  assert.ok(sub('med', 'rvg').items.some((p) => p.brand === "Hendrick's"));
   for (const f of ['ch', 'med', 'gde']) assert.ok(!fam(f).subs.some((s) => s.key === 'whisky'));
-  assert.ok(sub('licores', 'whisky').items.every((p) => p.size === 'shot'));
+  const w = sub('licores', 'whisky').items;
+  assert.deepEqual([...new Set(w.map((p) => p.size))].sort(), ['botella', 'shot']);
   assert.ok(sub('licores', 'tequila').items.every((p) => p.size === 'shot'));
+  assert.ok(sub('licores', 'cerveza').items.some((p) => p.name === 'Corona'));
+});
+
+// Cotejo contra la foto del menú impreso (2026-12-19): si un precio cambia, cambia aquí a propósito.
+test('menú real: precios cotejados con la foto', () => {
+  const M = byId(CATALOGO);
+  const pesos = (id) => M.get(id).priceCents / 100;
+  assert.deepEqual(['ch', 'med', 'gde', 'shot'].map((s) => pesos('C-tequila-jose-cuervo-especial-' + s)), [135, 325, 1390, 80]);
+  assert.deepEqual(['ch', 'med', 'gde', 'shot'].map((s) => pesos('C-mezcal-400-conejos-joven-' + s)), [185, 465, 1890, 130]);
+  assert.equal(pesos('C-whisky-macallan-12-botella'), 4490);
+  assert.equal(M.get('C-whisky-macallan-12-botella').name, 'Botella · Macallan 12');
+  assert.equal(pesos('P-081'), 495);   // Jagerbombs ×6
+  assert.ok(CATALOGO.every((p) => p.priceCents > 0));
+});
+
+test('ui-config: el hielo es excluyente y la botella no ofrece notas de cantarito', () => {
+  const d = { target: null, mesero: 'Ana', lines: [{ id: 1, pid: 'P-067', qty: 1, notes: [] }], nextId: 2 };
+  const d2 = toggleNote(toggleNote(d, 1, 'sin hielo', EXCLUYENTES), 1, 'poco hielo', EXCLUYENTES);
+  assert.deepEqual(d2.lines[0].notes, ['poco hielo']);
+  const M = byId(CATALOGO);
+  assert.deepEqual(notasPara(M.get('C-whisky-macallan-12-botella')), []);
+  assert.ok(notasPara(M.get('C-whisky-macallan-12-shot')).length > 0);
 });
 
 test('subAlCambiar: conserva la subfamilia si existe; si no, ninguna (se ven las tarjetas)', () => {

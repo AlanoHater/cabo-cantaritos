@@ -23,7 +23,7 @@ function productosBarra(bar) {
     if (it[sz.key] == null) return;
     out.push({
       id: `C-${g.key}-${slug(it.name)}-${sz.key}`,
-      name: (sz.key === 'shot' ? 'Shot' : 'Cantarito ' + sz.label) + ' · ' + it.name,
+      name: (sz.key === 'shot' ? 'Shot' : sz.key === 'botella' ? 'Botella' : 'Cantarito ' + sz.label) + ' · ' + it.name,
       priceCents: toCents(it[sz.key]), cat: 'Cantaritos', dest: 'barra', available: true,
       group: g.key, brand: it.name, size: sz.key
     });

@@ -26,7 +26,7 @@ test('cambiar de talla conserva el licor; una familia que no lo tiene muestra su
   const { app, w } = await abrir();
   await ir(w, 'Mezcal', 'Cantaritos MED');
   await expect(w.locator('.ruta h2')).toHaveText('Mezcal');
-  await expect(boton(w, 'MED 400 Conejos')).toBeVisible();
+  await expect(boton(w, 'MED 400 Conejos Joven')).toBeVisible();
   await ir(w, 'Licores y cerveza');                // sí tiene Mezcal (shots)
   await expect(w.locator('.ruta h2')).toHaveText('Mezcal');
   await ir(w, 'Volver a Licores y cerveza', 'Whisky', 'Cantaritos GDE');   // whisky no tiene cantarito
@@ -35,13 +35,13 @@ test('cambiar de talla conserva el licor; una familia que no lo tiene muestra su
   await app.close();
 });
 
-test('un licor sin productos no se puede abrir; una familia sin subfamilias dice qué pasa', async () => {
+test('una subfamilia sin productos (Litros: el menú no trae precios) no se puede abrir', async () => {
   const { app, w } = await abrir();
-  await expect(boton(w, 'Sabores')).toBeDisabled();
-  await expect(boton(w, 'Sabores')).toContainText('Aún no hay productos');
   await ir(w, 'Promociones');
-  await expect(w.locator('.grid')).toContainText('Aún no hay promociones');
-  await expect(w.locator('.tipos')).toHaveCount(0);
+  await expect(boton(w, 'Litros')).toBeDisabled();
+  await expect(boton(w, 'Litros')).toContainText('Aún no hay productos');
+  await ir(w, 'Shots');
+  await expect(w.getByRole('button', { name: /^Jagerbombs ×6/ })).toContainText('$495');
   await app.close();
 });
 
@@ -82,6 +82,24 @@ test('repetir último suma otra igual a la última línea tocada y se apaga tras
   await app.close();
 });
 
+test('whisky: shot y botella se distinguen; la botella ofrece Deshacer y no trae notas de cantarito', async () => {
+  const { app, w } = await abrir();
+  await ir(w, 'Licores y cerveza', 'Whisky');
+  await expect(boton(w, 'SHOT Macallan 12')).toContainText('shot');
+  await expect(boton(w, 'BOTELLA Macallan 12')).toContainText('$4,490');
+  await boton(w, 'SHOT Macallan 12').click();
+  await expect(boton(w, 'Deshacer')).toHaveCount(0);            // un shot no es caro
+  await boton(w, 'BOTELLA Macallan 12').click();
+  await expect(w.locator('.toast')).toContainText('Botella · Macallan 12 · $4,490.00');
+  await w.getByRole('button', { name: 'Nota para Botella · Macallan 12' }).click();
+  await expect(w.getByRole('button', { name: 'sin sal' })).toHaveCount(0);
+  await expect(w.getByRole('button', { name: 'Escribir otra nota' })).toBeVisible();
+  await w.keyboard.press('Escape');
+  await boton(w, 'Deshacer').click();
+  await expect(w.locator('.pad .line')).toHaveCount(1);
+  await app.close();
+});
+
 test('×3 sobre un GDE entra tres veces, un Deshacer quita las tres y ×N se apaga', async () => {
   const { app, w } = await abrir();
   await mesa(w, 9);
@@ -90,7 +108,7 @@ test('×3 sobre un GDE entra tres veces, un Deshacer quita las tres y ×N se apa
   await expect(boton(w, 'Quitar cantidad ×3')).toBeVisible();
   await boton(w, 'GDE José Cuervo Especial').click();
   await expect(w.locator('.pad .line .qty')).toHaveText('3');
-  await expect(w.locator('.toast')).toContainText('3 × Cantarito GDE · José Cuervo Especial · $3,300.00');
+  await expect(w.locator('.toast')).toContainText('3 × Cantarito GDE · José Cuervo Especial · $4,170.00');
   await expect(boton(w, 'Cantidad')).toBeVisible();   // vale para un solo producto
   await boton(w, 'Deshacer').click();
   await expect(w.locator('.pad .line')).toHaveCount(0);

@@ -13,6 +13,7 @@ export async function abrir(extraEnv = {}) {
 
 // Familia → subfamilia (como en el POS del cliente). Cada nombre es un botón exacto.
 export const ALIM = 'Alimentos y sin alcohol';
+export const COMIDA = 'Comida y snacks';
 export async function ir(w, ...ruta) {
   for (const n of ruta) await w.getByRole('button', { name: n, exact: true }).click();
 }

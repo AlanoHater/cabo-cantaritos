@@ -12,7 +12,7 @@ test('riel, tema día/noche y foco que no se pierde', async () => {
   await w.getByRole('button', { name: 'Alimentos y sin alcohol', exact: true }).focus();
   await w.keyboard.press('Enter');
   await expect(w.getByRole('button', { name: 'Alimentos y sin alcohol', exact: true })).toBeFocused();
-  await expect(w.getByRole('button', { name: 'Entradas', exact: true })).toBeVisible();   // tarjetas, aún sin platillos
+  await expect(w.getByRole('button', { name: 'Comida y snacks', exact: true })).toBeVisible();   // tarjetas, aún sin platillos
   await expect(w.getByRole('button', { name: /^Guacamole/ })).toHaveCount(0);
   await app.close();
 });
