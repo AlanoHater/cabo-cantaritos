@@ -4,7 +4,7 @@ import { fmtMXN } from '../domain/money.js';
 import { accountTotal } from '../domain/ledger.js';
 import { draftTotal } from '../domain/draft.js';
 import { splitByDest } from '../domain/routing.js';
-import { CATS, FAVS, NOTAS_POR_CAT, MESEROS, MESAS, METODOS, RESTAURANTE } from './ui-config.js';
+import { NOTAS_POR_CAT, MESEROS, MESAS, METODOS, RESTAURANTE, ubicar } from './ui-config.js';
 import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio } from './model.js';
 import { I } from './icons.js';
 
@@ -53,65 +53,91 @@ export function rail(S, ahora) {
 }
 
 // ============================== Comanda ==============================
-export function viewComanda(S, CAT) {
-  const enComanda = {}, porCat = {};
+// Flujo del POS del cliente: familia → subfamilia → producto, en una sola pantalla. Las familias
+// siempre a la izquierda (no hay "Regresar a familias"); las subfamilias como pestañas.
+
+// Precio de un botón: sin ".00" si es entero (menos ruido); con centavos si los tiene.
+const precioCorto = (c) => (c % 100 ? fmtMXN(c) : pesos0(c));
+
+// Última línea que el mesero tocó, solo si sigue en ESTE borrador: tras Enviar o Descartar los
+// IDs de línea vuelven a empezar y un ID viejo apuntaría a otra cosa.
+export function ultimaLinea(S) {
+  const u = S.ultimo;
+  if (!u || !S.draft || u.cmd !== S.draft.commandId) return null;
+  return S.draft.lines.find((l) => l.id === u.id) || null;
+}
+
+export function viewComanda(S, CAT, NAV) {
+  const enComanda = {}, porFam = {};
   for (const l of S.draft.lines) {
     enComanda[l.pid] = (enComanda[l.pid] || 0) + l.qty;
-    const c = CAT.get(l.pid).cat; porCat[c] = (porCat[c] || 0) + l.qty;
+    const u = ubicar(CAT.get(l.pid));
+    if (u) porFam[u.fam] = (porFam[u.fam] || 0) + l.qty;
   }
-  const productos = [...CAT.values()].filter((p) => p.cat === S.cat);
+  const fam = NAV.find((f) => f.id === S.fam) || NAV[0];
+  const sub = fam.subs.find((s) => s.key === S.sub) || null;
+  const nombreFam = fam.tam ? `${fam.label} ${fam.tam}` : fam.label;
+
+  // Solo texto: la talla grande ya distingue CH/MED/GDE, y el color está reservado para estados.
+  const familias = NAV.map((f) => {
+    const on = f.id === fam.id;
+    const nombre = f.tam ? `${f.label} ${f.tam}` : f.label;
+    const texto = f.tam ? `<span class="fam-n"><small>${esc(f.label)}</small><b>${f.tam}</b></span>` : `<span class="fam-n">${esc(f.label)}</span>`;
+    return `${f.id === 'licores' ? '<div class="fam-sep" aria-hidden="true"></div>' : ''}
+      <button class="fam ${f.tam ? 'tam' : ''} ${on ? 'on' : ''}" data-act="fam" data-arg="${f.id}" aria-label="${esc(nombre)}" aria-pressed="${on}">${texto}${porFam[f.id] ? `<span class="cnt num">${porFam[f.id]}</span>` : ''}</button>`;
+  }).join('');
+
+  let contenido;
+  if (fam.subs.length && !sub) {
+    // Paso 1: el tipo de licor (o la sección). Las botellas no se ven hasta elegirlo.
+    contenido = `<div class="ruta"><h2>${esc(nombreFam)}</h2></div>
+      <div class="tipos ${fam.subs.length > 4 ? 'seis' : ''}">${fam.subs.map((s) => {
+        const n = s.items.length;
+        const q = s.items.reduce((a, p) => a + (enComanda[p.id] || 0), 0);
+        return `<button class="tipo" data-act="sub" data-arg="${s.key}" aria-label="${esc(s.label)}" ${n ? '' : 'disabled'}>
+          <b>${esc(s.label)}</b><span class="num">${n ? `${n} ${n === 1 ? 'opción' : 'opciones'}` : 'Aún no hay productos'}</span>
+          ${q ? `<span class="qtybadge num">${q}</span>` : ''}</button>`;
+      }).join('')}</div>`;
+  } else {
+    // Paso 2: las marcas. La miga regresa a las tarjetas; tocar la familia también.
+    const botones = (sub ? sub.items : []).map((p) => {
+      const q = enComanda[p.id];
+      // Cantarito: la talla ya la dice la familia; el botón muestra solo la marca, como su POS.
+      const aria = p.brand ? ` aria-label="${p.size.toUpperCase()} ${esc(p.brand)}"` : '';
+      return `<button class="prod ${p.available ? '' : 'off'} ${q ? 'in' : ''}" data-act="add" data-arg="${p.id}"${aria}>
+          <span class="n">${esc(p.brand || p.name)}</span>
+          <span class="p num">${precioCorto(p.priceCents)}</span>
+          ${!p.available ? '<span class="tag">Agotado</span>' : q ? `<span class="qtybadge num">${q}</span>` : ''}
+        </button>`;
+    }).join('');
+    const vacio = `<div class="empty"><b>Aún no hay ${esc((sub ? sub.label : fam.label).toLowerCase())}</b><span>Cuando se agreguen al menú, aparecen aquí.</span></div>`;
+    const ruta = sub
+      ? `<div class="ruta"><button class="miga" data-act="sub" data-arg="" aria-label="Volver a ${esc(nombreFam)}"><span aria-hidden="true">‹</span>${esc(nombreFam)}</button><h2>${esc(sub.label)}</h2></div>`
+      : `<div class="ruta"><h2>${esc(nombreFam)}</h2></div>`;
+    contenido = `${ruta}<div class="grid">${botones || vacio}</div>`;
+  }
+
   return `
   <div class="body">
-    <div class="cats">
-      ${CATS.map((c) => `<button class="cat ${c === S.cat ? 'on' : ''}" data-act="cat" data-arg="${esc(c)}" aria-label="${esc(c)}">${esc(c)}${porCat[c] ? `<span class="cnt num">${porCat[c]}</span>` : ''}</button>`).join('')}
-    </div>
-    ${S.cat === 'Cantaritos' ? matriz(S, CAT, enComanda) : `<div class="grid">
-      ${productos.map((p) => `
-        <button class="prod ${p.available ? '' : 'off'} ${enComanda[p.id] ? 'in' : ''}" data-act="add" data-arg="${p.id}">
-          <span class="n">${esc(p.name)}</span>
-          <span class="p num">${fmtMXN(p.priceCents)}</span>
-          ${!p.available ? '<span class="tag">Agotado</span>' : enComanda[p.id] ? `<span class="qtybadge num">${enComanda[p.id]}</span>` : ''}
-        </button>`).join('')}
-    </div>`}
+    <nav class="fams" aria-label="Familias">${familias}</nav>
+    <section class="catalogo" aria-label="${esc(nombreFam)}">
+      ${contenido}
+      ${herramientas(S, CAT)}
+    </section>
     ${hoja(S, CAT)}
   </div>`;
 }
 
-// Matriz marca × tamaño, copia del menú de pared. Un toque en un precio = un artículo.
-const TAMANOS = ['ch', 'med', 'gde', 'shot'];
-function matriz(S, CAT, enComanda) {
-  const grupos = new Map();   // grupo → marca → { size: producto }
-  for (const p of CAT.values()) {
-    if (p.cat !== 'Cantaritos') continue;
-    if (!grupos.has(p.group)) grupos.set(p.group, new Map());
-    const marcas = grupos.get(p.group);
-    if (!marcas.has(p.brand)) marcas.set(p.brand, {});
-    marcas.get(p.brand)[p.size] = p;
-  }
-  const fav = FAVS.map((id) => {
-    const p = CAT.get(id); const q = enComanda[id];
-    return `<button class="fav ${q ? 'in' : ''}" data-act="add" data-arg="${id}"><span class="b">${esc(p.brand)}</span><span class="s num">${p.size.toUpperCase()} · ${pesos0(p.priceCents)}</span>${q ? `<i class="num">×${q}</i>` : ''}</button>`;
-  }).join('');
-  const idx = [...grupos.keys()].map((g) => `<button class="${g === S.mxGroup ? 'on' : ''}" data-act="mxJump" data-arg="${g}">${esc(S.nombresGrupo[g] || g)}</button>`).join('');
-  const secs = [...grupos].map(([g, marcas]) => {
-    const soloShot = [...marcas.values()].every((t) => !t.ch && !t.med && !t.gde);
-    const nombre = esc(S.nombresGrupo[g] || g);
-    const head = soloShot
-      ? `<div class="mx-cols mx-gh shotonly"><b>${nombre}<small>solo shot</small></b><span>SHOT</span></div>`
-      : `<div class="mx-cols mx-gh"><b>${nombre}</b><span>CH</span><span>MED</span><span class="gde">GDE</span><span>SHOT</span></div>`;
-    const filas = [...marcas].map(([marca, t]) => {
-      const tiene = TAMANOS.some((k) => t[k] && enComanda[t[k].id]);
-      const celdas = (soloShot ? ['shot'] : TAMANOS).map((k) => {
-        const p = t[k];
-        if (!p) return '<span></span>';
-        const q = enComanda[p.id];
-        return `<button class="mx-c ${k} ${q ? 'in' : ''} num" data-act="add" data-arg="${p.id}" aria-label="${k.toUpperCase()} ${esc(marca)}">${pesos0(p.priceCents)}${q ? `<i>×${q}</i>` : ''}</button>`;
-      }).join('');
-      return `<div class="mx-cols mx-row ${soloShot ? 'shotonly' : ''} ${tiene ? 'has' : ''}"><span class="mx-name">${esc(marca)}</span>${celdas}</div>`;
-    }).join('');
-    return `<section class="mx-sec" data-g="${g}">${head}${filas}<div class="mx-gap"></div></section>`;
-  }).join('');
-  return `<div class="mx"><div class="mx-fav">${fav}</div><div class="mx-idx">${idx}</div><div class="mx-scroll">${secs}</div></div>`;
+// Atajos del POS del cliente que ahorran toques. Borrar y Comentario ya están en cada línea.
+function herramientas(S, CAT) {
+  const ult = ultimaLinea(S);
+  const armado = S.mult > 1;
+  return `<div class="tools">
+    <button class="tool" data-act="repetir" ${ult ? '' : 'disabled'}>${I.repeat}<span class="stack"><b>Repetir último</b><small>${ult ? esc(CAT.get(ult.pid).name) : 'Aún no hay nada que repetir'}</small></span></button>
+    ${armado
+      ? `<button class="tool armed" data-act="multOff" aria-label="Quitar cantidad ×${S.mult}"><span class="x num">×${S.mult}</span><span class="stack"><b>${S.mult} del siguiente</b><small>Toca un producto</small></span><span class="off" aria-hidden="true">✕</span></button>`
+      : `<button class="tool" data-act="modal" data-arg="cantidad" aria-label="Cantidad"><span class="x">×</span><span class="stack"><b>Cantidad</b><small>Varios iguales</small></span></button>`}
+  </div>`;
 }
 
 function hoja(S, CAT) {
@@ -336,6 +362,11 @@ export function overlay(S) {
         return `<button class="${on ? 'on' : ocupadas.has(m) ? 'busy' : ''}" data-act="setMesa" data-arg="${m}" aria-label="Mesa ${m}">${m}<small>${ocupadas.has(m) ? 'Ocupada' : 'Libre'}</small></button>`;
       }).join('')}
     </div>`);
+  }
+  if (S.modal === 'cantidad') {
+    return sheet('¿Cuántos del siguiente producto?', `<div class="mult-grid">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
+      `<button class="num" data-act="setMult" data-arg="${n}" aria-label="${n}">×${n}</button>`).join('')}</div>
+      <div class="sheet-actions"><button class="btn quiet" data-act="closeModal">Volver</button></div>`);
   }
   if (S.modal === 'mesero') {
     return sheet('¿Quién atiende?', `<div class="list-pick">${MESEROS.map((m) => `<button class="${m === S.mesero ? 'on' : ''}" data-act="setMesero" data-arg="${esc(m)}">${esc(m)}</button>`).join('')}</div>`);

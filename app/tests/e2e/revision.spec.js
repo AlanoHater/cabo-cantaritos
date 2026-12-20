@@ -1,12 +1,13 @@
 // Hallazgos de la revisión final de la fase 3: cada prueba reproduce uno.
 import { test, expect } from '@playwright/test';
-import { abrir, enviar, estado } from './helpers.js';
+import { abrir, enviar, estado, ir, ALIM } from './helpers.js';
 
 const mesa = async (w, n) => { await w.locator('.who-btn').click(); await w.getByRole('button', { name: `Mesa ${n}`, exact: true }).click(); };
 
 test('C-1: no se puede deshacer mientras se envía (lo enviado y la hoja no se contradicen)', async () => {
   const { app, w } = await abrir({ CABO_PRINTER_LENTO: '1500' });
   await mesa(w, 5);
+  await ir(w, 'Cantaritos GDE', 'Tequila');
   await w.getByRole('button', { name: 'GDE José Cuervo Especial' }).click();
   await expect(w.getByRole('button', { name: 'Deshacer' })).toBeVisible();
   await w.getByRole('button', { name: /^Enviar · Mesa 5/ }).click();
@@ -50,7 +51,7 @@ test('I-3: si la cuenta a la que se agregaba se cerró, se conserva lo capturado
 test('I-4: cambiar de mesero con comanda sin enviar se puede deshacer', async () => {
   const { app, w } = await abrir();
   await mesa(w, 7);
-  await w.getByRole('button', { name: 'Entradas', exact: true }).click();
+  await ir(w, ALIM, 'Entradas');
   await w.getByRole('button', { name: /^Flautas/ }).click();
   await w.locator('.rail-foot').click();
   await w.getByRole('button', { name: 'Ana', exact: true }).click();
@@ -68,7 +69,7 @@ test('I-5 e I-6: el foco no se pierde al enviar y las ventanas lo reciben y lo d
   await w.keyboard.press('Escape');
   await expect(w.locator('.who-btn')).toBeFocused();                     // y lo devuelve a quien la abrió
   await mesa(w, 8);
-  await w.getByRole('button', { name: 'Entradas', exact: true }).click();
+  await ir(w, ALIM, 'Entradas');
   await w.getByRole('button', { name: /^Flautas/ }).click();
   await w.getByRole('button', { name: /^Enviar · Mesa 8/ }).focus();
   await w.keyboard.press('Enter');
@@ -80,7 +81,7 @@ test('M-3: escribir el nombre del cliente con una nota abierta no escribe en la 
   const { app, w } = await abrir();
   await w.locator('.who-btn').click();
   await w.getByRole('button', { name: 'Para llevar', exact: true }).click();
-  await w.getByRole('button', { name: 'Entradas', exact: true }).click();
+  await ir(w, ALIM, 'Entradas');
   await w.getByRole('button', { name: /^Nachos/ }).click();
   await w.getByRole('button', { name: 'Nota para Nachos' }).click();
   await w.getByRole('button', { name: 'Escribir otra nota' }).click();
@@ -96,12 +97,12 @@ test('I-7: con varios tickets sin salir, Enviar sigue a la vista', async () => {
   const { app, w } = await abrir({ CABO_PRINTER_FALLA: 'cocina' });
   for (const n of [2, 3]) {
     await mesa(w, n);
+    await ir(w, 'Cantaritos MED', 'Tequila');
     await w.getByRole('button', { name: 'MED Don Julio 70' }).click();
-    await w.getByRole('button', { name: 'Platos fuertes', exact: true }).click();
+    await ir(w, ALIM, 'Platos fuertes');
     await w.getByRole('button', { name: /^Arrachera/ }).click();
     await w.getByRole('button', { name: new RegExp('^Enviar · Mesa ' + n) }).click();
     await expect(w.locator('.who-btn')).toContainText('Elige mesa');
-    await w.getByRole('button', { name: 'Cantaritos', exact: true }).click();
   }
   // Precondición: de verdad hay varios tickets sin salir (uno por envío).
   await expect(w.getByRole('alert')).toHaveCount(2);

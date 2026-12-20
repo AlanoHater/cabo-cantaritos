@@ -11,12 +11,18 @@ export async function abrir(extraEnv = {}) {
   return { app, w };
 }
 
-// Comanda mínima por la interfaz: mesa, un producto de una categoría y Enviar.
-export async function enviar(w, mesa, cat, producto) {
+// Familia → subfamilia (como en el POS del cliente). Cada nombre es un botón exacto.
+export const ALIM = 'Alimentos y sin alcohol';
+export async function ir(w, ...ruta) {
+  for (const n of ruta) await w.getByRole('button', { name: n, exact: true }).click();
+}
+
+// Comanda mínima por la interfaz: mesa, un producto de una subfamilia y Enviar.
+export async function enviar(w, mesa, sub, producto, familia = ALIM) {
   await w.getByRole('button', { name: 'Comanda', exact: true }).click();
   await w.locator('.who-btn').click();
   await w.getByRole('button', { name: `Mesa ${mesa}`, exact: true }).click();
-  await w.getByRole('button', { name: cat, exact: true }).click();
+  await ir(w, familia, sub);
   await w.getByRole('button', { name: new RegExp('^' + producto) }).click();
   await w.getByRole('button', { name: new RegExp('^Enviar · Mesa ' + mesa) }).click();
   await w.locator('.who-btn', { hasText: 'Elige mesa' }).waitFor();

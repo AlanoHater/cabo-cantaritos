@@ -64,8 +64,11 @@ html[data-theme="night"] {
 }
 /* De noche el texto claro sobre oscuro rinde peor: sin pesos ligeros. */
 html[data-theme="night"] .meta, html[data-theme="night"] .subtitle, html[data-theme="night"] .line-amt,
-html[data-theme="night"] .thead, html[data-theme="night"] .mx-gh span, html[data-theme="night"] .fav .s { font-weight: 500; }
+html[data-theme="night"] .thead, html[data-theme="night"] .prod .p, html[data-theme="night"] .tool small,
+html[data-theme="night"] .fam.tam small { font-weight: 500; }
 
+html { color-scheme: light; }
+html[data-theme="night"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #0b1410; overflow: hidden; }
 body { font-family: var(--font); color: var(--tinta); -webkit-font-smoothing: antialiased; user-select: none; font-size: 17px; }
@@ -102,22 +105,77 @@ input, select { font: inherit; color: inherit; }
 /* ============ Nueva comanda ============ */
 .body { flex: 1; display: flex; min-height: 0; }
 
-.cats { width: 164px; flex: none; padding: 16px 0 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-.cat { position: relative; height: 88px; border-radius: 12px; padding: 0 46px 0 16px; font-size: 21px; font-weight: 600; font-stretch: 87.5%; color: var(--tinta-2); display: flex; align-items: center; text-align: left; }
-.cat:active { background: var(--surface-2); }
-.cat.on { background: var(--blanco); color: var(--tinta); box-shadow: inset 5px 0 0 var(--botella); }
-.cat .cnt { position: absolute; right: 10px; top: 50%; margin-top: -14px; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: var(--botella); color: var(--botella-ink); font-size: 16px; font-weight: 700; display: grid; place-items: center; font-stretch: 100%; }
+/* ---------- Comanda por familias (POS del cliente, 2026-12-19) ----------
+   Familia → subfamilia → producto en una sola pantalla: las familias siempre a la izquierda, las
+   subfamilias como pestañas y los productos en rejilla. La talla del cantarito ES la familia, y un
+   cantarito que crece (CH → MED → GDE) la deja ver antes de leer. */
+.fams { width: 180px; flex: none; padding: 16px 0 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.fam { position: relative; min-height: 84px; border-radius: 12px; padding: 8px 40px 8px 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--tinta-2); }
+.fam:active { background: var(--surface-2); }
+.fam.on { background: var(--blanco); color: var(--tinta); box-shadow: inset 5px 0 0 var(--botella); }
+.fam-n { font-size: 20px; font-weight: 600; font-stretch: 87.5%; line-height: 1.12; }
+.fam.tam { padding-left: 14px; }
+.fam.tam .fam-n { display: flex; flex-direction: column; gap: 1px; }
+.fam.tam small { font-size: 16px; font-weight: 400; }
+.fam.tam b { font-size: 30px; font-weight: 700; line-height: 1; font-stretch: 100%; }
+.fam-sep { flex: none; height: 1px; margin: 6px 14px 6px 4px; background: var(--borde); }
+.fam .cnt { position: absolute; right: 10px; top: 50%; margin-top: -14px; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: var(--botella); color: var(--botella-ink); font-size: 16px; font-weight: 700; display: grid; place-items: center; font-stretch: 100%; }
 
-.grid { flex: 1; padding: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 132px; gap: 10px; align-content: start; overflow: auto; }
-.prod { position: relative; background: var(--blanco); border-radius: 12px; border: 1px solid var(--borde); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .08s; }
-.prod:active { transform: scale(.97); }
-.prod .n { font-size: 22px; font-weight: 600; line-height: 1.12; font-stretch: 87.5%; padding-right: 30px; }
-.prod .p { font-size: 19px; color: var(--tinta-2); }
-.prod.in { border-color: var(--botella); box-shadow: inset 0 0 0 1px var(--botella); }
-.prod .qtybadge { position: absolute; top: 10px; right: 10px; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 16px; background: var(--botella); color: var(--botella-ink); font-weight: 700; font-size: 18px; display: grid; place-items: center; }
+.catalogo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+
+/* Dónde estoy: familia, o familia › licor. La miga regresa a las tarjetas. Altura fija para que la
+   rejilla no brinque al pasar de un paso al otro. */
+.ruta { flex: none; height: 52px; display: flex; align-items: center; gap: 14px; }
+.ruta h2 { margin: 0; font-size: 26px; font-weight: 700; font-stretch: 87.5%; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.miga { flex: none; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: 12px; border: 1px solid var(--control); background: var(--surface); color: var(--tinta-2); font-size: 18px; font-weight: 600; font-stretch: 87.5%; }
+.miga span { font-size: 28px; line-height: 1; margin-top: -3px; }
+.miga:active { background: var(--surface-2); }
+
+/* Paso 1: el tipo de licor o la sección, en tarjetas que llenan el área (es lo único que hay que
+   decidir ahí). 4 → 2×2; 5 o 6 → 3×2. */
+.tipos { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(140px, 1fr); gap: 10px; }
+.tipos.seis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tipo { position: relative; background: var(--blanco); border: 1px solid var(--control); border-radius: 14px; padding: 18px 20px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .08s; }
+.tipo:active { transform: scale(.98); background: var(--sel); }
+.tipo b { font-size: 28px; font-weight: 700; font-stretch: 87.5%; line-height: 1.05; color: var(--tinta); padding-right: 36px; }
+.tipo > span:not(.qtybadge) { font-size: 17px; color: var(--tinta-2); }
+.tipo .qtybadge { position: absolute; top: 14px; right: 14px; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 15px; background: var(--botella); color: var(--botella-ink); font-weight: 700; font-size: 17px; display: grid; place-items: center; }
+.tipo[disabled] { background: transparent; border: 2px dashed var(--control); pointer-events: none; }
+.tipo[disabled] b { color: var(--gris); }
+
+/* Rejilla: 3 columnas, filas de 80 px; la fila cortada abajo avisa que hay más. El margen negativo
+   deja ver el anillo de foco sin que el scroll lo recorte. */
+.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 80px; gap: 8px; align-content: start; overflow: auto; padding: 4px; margin: -4px; }
+.prod { position: relative; background: var(--blanco); border-radius: 12px; border: 1px solid var(--control); padding: 9px 12px 8px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .08s; }
+.prod:active { transform: scale(.97); background: var(--sel); }
+.prod .n { font-size: 19px; font-weight: 600; line-height: 1.1; font-stretch: 87.5%; padding-right: 28px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.prod .p { font-size: 16px; color: var(--tinta-2); }
+.prod.in { background: var(--sel); border: 2px solid var(--botella); padding: 8px 11px 7px; }
+.prod .qtybadge { position: absolute; top: 7px; right: 7px; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: var(--botella); color: var(--botella-ink); font-weight: 700; font-size: 16px; display: grid; place-items: center; }
 .prod.off { background: transparent; border: 2px dashed var(--control); }
 .prod.off .n, .prod.off .p { color: var(--gris); }
-.prod .tag { position: absolute; bottom: 12px; right: 12px; height: 28px; padding: 0 10px; border-radius: 6px; background: var(--blanco); color: var(--tinta-2); font-size: 16px; font-weight: 600; display: grid; place-items: center; border: 1px solid var(--control); }
+.prod .tag { position: absolute; bottom: 7px; right: 8px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--blanco); color: var(--tinta-2); font-size: 15px; font-weight: 600; display: grid; place-items: center; border: 1px solid var(--control); }
+.grid > .empty { grid-column: 1 / -1; grid-row: span 3; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 40px 24px; }
+.grid > .empty b { font-size: 21px; color: var(--tinta); }
+.grid > .empty span { font-size: 17px; }
+
+/* Atajos de su POS que ahorran toques: Repetir último y ×Cantidad. */
+.tools { flex: none; display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.tool { height: 64px; min-width: 0; border-radius: 12px; border: 2px solid var(--control); background: var(--blanco); display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; }
+.tool:active { background: var(--mesa); }
+.tool svg { width: 26px; height: 26px; flex: none; color: var(--tinta-2); }
+.tool .x { flex: none; min-width: 26px; font-size: 28px; font-weight: 700; line-height: 1; text-align: center; color: var(--tinta-2); }
+.tool .stack { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.tool b { font-size: 18px; font-weight: 600; }
+.tool small { font-size: 15px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool[disabled] { background: transparent; border-color: var(--borde); pointer-events: none; }
+.tool[disabled] b, .tool[disabled] svg { color: var(--gris); }
+.tool.armed { background: var(--botella); border-color: var(--botella); color: var(--botella-ink); }
+.tool.armed .x, .tool.armed small, .tool.armed .off { color: var(--botella-ink); }
+.tool .off { margin-left: auto; flex: none; font-size: 22px; line-height: 1; }
+.mult-grid { display: grid; grid-template-columns: repeat(3, 112px); gap: 10px; margin-bottom: 6px; }
+.mult-grid button { height: 84px; border-radius: 12px; border: 2px solid var(--control); background: var(--blanco); font-size: 30px; font-weight: 700; text-align: center; }
+.mult-grid button:active { background: var(--sel); }
 
 /* ---------- Hoja de comanda ---------- */
 .pad { width: 440px; flex: none; display: flex; flex-direction: column; margin: 14px 16px 16px 0; min-height: 0; background: var(--papel); border-radius: 4px 4px 10px 10px; box-shadow: 0 8px 24px var(--shadow); position: relative; }
@@ -295,36 +353,6 @@ input, select { font: inherit; color: inherit; }
 .hours span { flex: 1; text-align: center; font-size: 15px; color: var(--tinta-2); }
 .corte-actions { display: flex; justify-content: flex-end; gap: 12px; }
 .corte-actions .btn { width: 300px; height: 68px; }
-
-/* ============ Cantaritos: matriz marca × tamaño (copia el menú de pared) ============
-   Un toque en un precio = un artículo. Sin ventana de tamaño. Filas y columnas
-   en el mismo orden que la pared (reconocer > recordar). */
-.mx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px 12px; }
-.mx-fav { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fav { position: relative; height: 62px; border-radius: 10px; background: var(--blanco); border: 1px solid var(--control); padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; text-align: left; }
-.fav .b { font-size: 16px; font-weight: 600; font-stretch: 75%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 22px; }
-.fav .s { font-size: 16px; color: var(--tinta-2); }
-.fav:active, .mx-c:active { background: var(--sel); }
-.mx-idx { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--borde); }
-.mx-idx button { flex: 1; height: 46px; border-radius: 9px; font-size: 17px; font-weight: 600; color: var(--tinta-2); text-align: center; }
-.mx-idx button.on { background: var(--botella); color: var(--botella-ink); }
-.mx-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; border-radius: 12px; background: var(--surface); border: 1px solid var(--borde); }
-.mx-cols { display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px 100px 80px; column-gap: 6px; align-items: center; padding: 0 8px 0 0; }
-.mx-gh { position: sticky; top: 0; z-index: 2; height: 38px; background: var(--surface-2); border-bottom: 1px solid var(--borde); }
-.mx-gh b { font-size: 18px; font-weight: 700; padding-left: 12px; font-stretch: 87.5%; }
-.mx-gh b small { font-size: 15px; font-weight: 500; color: var(--tinta-2); margin-left: 6px; }
-.mx-gh span { text-align: center; font-size: 15px; font-weight: 600; color: var(--tinta-2); }
-.mx-gh span.gde, .mx-c.gde { margin-left: 6px; }          /* GDE separada: un desliz desde MED cuesta 4–10× */
-.mx-row { height: 52px; }
-.mx-row:nth-of-type(even) { background: var(--surface-2); }
-.mx-name { font-size: 18px; font-weight: 600; font-stretch: 87.5%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 8px; border-left: 4px solid transparent; height: 100%; display: flex; align-items: center; }
-.mx-row.has .mx-name { border-left-color: var(--botella); }
-.mx-row.shotonly .mx-name, .mx-gh.shotonly b { grid-column: 1 / 5; }
-.mx-c { position: relative; height: 44px; border-radius: 8px; background: var(--blanco); border: 1px solid var(--control); font-size: 18px; font-weight: 600; text-align: center; }
-.mx-c.in, .fav.in { background: var(--sel); border: 2px solid var(--tinta-2); }
-.mx-c i, .fav i { position: absolute; top: -8px; right: -6px; min-width: 28px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--botella); color: var(--botella-ink); font-style: normal; font-size: 15px; font-weight: 700; display: grid; place-items: center; z-index: 1; }
-.fav i { top: 6px; right: 6px; }
-.mx-gap { height: 8px; }
 
 /* ============ Producción (fase 3) ============ */
 .toasts { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; }

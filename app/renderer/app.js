@@ -3,10 +3,9 @@
 import { emptyDraft, setTarget, addItem, changeQty, toggleNote } from '../domain/draft.js';
 import { byId } from '../domain/catalog.js';
 import { fmtMXN } from '../domain/money.js';
-import { BAR_MENU } from '../domain/menu-cantaritos.js';
-import { CATS, EXCLUYENTES, MESEROS, NOCHE } from './ui-config.js';
-import { mesasOcupadas, crearDeshacer } from './model.js';
-import { rail, viewComanda, viewCuentas, viewCorte, overlay, toasts, esc, cuentaDe, destinoTxt } from './views.js';
+import { EXCLUYENTES, MESEROS, NOCHE, FAMILIAS, SUBFAMILIAS, ubicar } from './ui-config.js';
+import { mesasOcupadas, crearDeshacer, armarFamilias, subAlCambiar } from './model.js';
+import { rail, viewComanda, viewCuentas, viewCorte, overlay, toasts, esc, cuentaDe, destinoTxt, ultimaLinea } from './views.js';
 
 const pos = window.pos;
 const $ = (s) => document.querySelector(s);
@@ -17,16 +16,18 @@ const OK = '<span class="ok">✓</span>';
 function temaPorHora() { const h = new Date().getHours(); return h >= NOCHE.desde || h < NOCHE.hasta ? 'night' : 'day'; }
 
 let CAT = new Map();
+let NAV = [];   // familias → subfamilias → productos (se arma una vez con el catálogo)
 const S = {
-  view: 'comanda', cat: CATS[0], mxGroup: 'tequila', mxScroll: 0,
+  view: 'comanda', fam: FAMILIAS[0].id, sub: null, resetGrid: false,
+  mult: 1,         // ×Cantidad: cuántas piezas entran con el siguiente toque
+  ultimo: null,    // { cmd, id }: la última línea tocada, para Repetir último
   theme: temaPorHora(), mesero: MESEROS[0],
   draft: null, busy: null, editing: null, typing: null, just: null,
   modal: null, pago: null, corteCmd: null,
   enviando: false, ocupado: false,
   estado: { version: 0, nextFolio: 1, corteCerrado: false, accounts: [] },
   pendientes: [],
-  dia: { filtro: 'abierta', sel: null },
-  nombresGrupo: Object.fromEntries(BAR_MENU.groups.map((g) => [g.key, g.name]))
+  dia: { filtro: 'abierta', sel: null }
 };
 // El commandId de Enviar nace con el borrador: dos toques en Enviar son el mismo comando.
 const nuevoBorrador = () => ({ ...emptyDraft(S.mesero), commandId: uuid(), addTo: null });
@@ -112,13 +113,14 @@ function render() {
     const clave = claveFoco(activo);
     const sel = activo && activo.selectionStart != null ? [activo.selectionStart, activo.selectionEnd] : null;
     const scrolls = MANTENER_SCROLL.map((s) => { const el = $(s); return el ? el.scrollTop : 0; });
-    const vista = S.view === 'comanda' ? viewComanda(S, CAT)
+    const vista = S.view === 'comanda' ? viewComanda(S, CAT, NAV)
       : S.view === 'dia' ? viewCuentas(S, CAT, Date.now())
       : viewCorte(S, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }));
     $('#app').innerHTML = rail(S, hhmm()) + `<main class="main">${vista}</main>`;
     $('#overlay').innerHTML = overlay(S);
     MANTENER_SCROLL.forEach((s, i) => { const el = $(s); if (el) el.scrollTop = scrolls[i]; });
-    const mx = $('.mx-scroll'); if (mx) mx.scrollTop = S.mxScroll;   // la matriz no vuelve arriba al agregar
+    // La rejilla no vuelve arriba al agregar; sí al cambiar de subfamilia (otros productos).
+    if (S.resetGrid) { const g = $('.grid'); if (g) g.scrollTop = 0; S.resetGrid = false; }
     if (S.just != null) { const el = $(`.line[data-line="${S.just}"]`); if (el) el.scrollIntoView({ block: 'nearest' }); S.just = null; }
     pintarToasts();   // antes de devolver el foco: repintar los avisos no debe quitárselo a Deshacer
     devolverFoco(clave, sel);
@@ -133,6 +135,13 @@ function render() {
 const linea = (id) => S.draft.lines.find((l) => l.id === Number(id));
 const nombre = (pid) => CAT.get(pid).name;
 
+// GDE es caro (4–10× un CH): en vez de confirmar, se ofrece deshacer. Con ×N, un solo Deshacer
+// quita las N piezas.
+function avisoCaro(p, n) {
+  if (p.size !== 'gde') return null;
+  return `Agregado: ${n > 1 ? n + ' × ' : ''}${esc(p.name)} · ${fmtMXN(p.priceCents * n)}`;
+}
+
 // Cambia el borrador y, si se pide, ofrece deshacer ese cambio.
 function cambiarBorrador(nuevo, msgDeshacer) {
   const antes = S.draft;
@@ -141,26 +150,49 @@ function cambiarBorrador(nuevo, msgDeshacer) {
 }
 
 // Mientras se envía, el borrador no se toca: lo que se agregara ahí no saldría en el ticket.
-const TOCAN_BORRADOR = new Set(['add', 'inc', 'dec', 'chip', 'cancel', 'setMesa', 'setLlevar', 'addToOpen', 'separate', 'setMesero', 'addMore', 'send']);
+const TOCAN_BORRADOR = new Set(['add', 'repetir', 'inc', 'dec', 'chip', 'cancel', 'setMesa', 'setLlevar', 'addToOpen', 'separate', 'setMesero', 'addMore', 'send']);
 
 const A = {
   noop() {},
   nav(v) { S.view = v; S.editing = S.typing = null; S.modal = null; },
-  cat(c) { S.cat = c; },
+  // Cambiar de familia conserva la subfamilia (CH · Tequila → MED · Tequila) y, con ella, el
+  // scroll: en las tres tallas las marcas van en el mismo orden, así que siguen en su lugar.
+  // Tocar la familia que ya está abierta regresa a sus tarjetas.
+  fam(id) {
+    const f = NAV.find((x) => x.id === id);
+    if (!f) return;
+    const sub = id === S.fam ? null : subAlCambiar(f, S.sub);
+    S.resetGrid = sub !== S.sub;
+    S.fam = id; S.sub = sub;
+  },
+  sub(k) { k = k || null; S.resetGrid = k !== S.sub; S.sub = k; },
+  setMult(n) { S.mult = Number(n); S.modal = null; },
+  multOff() { S.mult = 1; },
   theme() { S.theme = S.theme === 'day' ? 'night' : 'day'; temaManual = temaPorHora(); },
   modal(m) { S.modal = m; if (m === 'corte') S.corteCmd = uuid(); },
   closeModal() { S.modal = null; },
 
   add(pid) {
     const p = CAT.get(pid);
-    const r = addItem(S.draft, pid, CAT);
-    if (r.error === 'agotado') { avisar(`${esc(p.name)} está agotado`, 3000); return; }
-    if (r.error) return;
-    // GDE es caro (4–10× un CH): en vez de confirmar, se ofrece deshacer.
-    cambiarBorrador(r, p.size === 'gde' ? `Agregado: ${esc(p.name)} · ${fmtMXN(p.priceCents)}` : null);
-    const l = r.lines.find((x) => x.pid === pid && x.notes.length === 0);
-    S.just = l ? l.id : null;
+    const r1 = addItem(S.draft, pid, CAT);
+    if (r1.error === 'agotado') { avisar(`${esc(p.name)} está agotado`, 3000); return; }
+    if (r1.error) return;
+    const l = r1.lines.find((x) => x.pid === pid && x.notes.length === 0);
+    const n = S.mult;
+    S.mult = 1;   // ×N vale para un solo producto, como el #Cantidad de su POS
+    cambiarBorrador(n > 1 ? changeQty(r1, l.id, n - 1) : r1, avisoCaro(p, n));
+    S.ultimo = { cmd: S.draft.commandId, id: l.id };
+    S.just = l.id;
     S.editing = S.typing = null;
+  },
+  // Repite la última línea tocada tal cual (con sus notas): "otra igual".
+  repetir() {
+    const l = ultimaLinea(S);
+    if (!l) return;
+    const n = S.mult;
+    S.mult = 1;
+    cambiarBorrador(changeQty(S.draft, l.id, n), avisoCaro(CAT.get(l.pid), n));
+    S.just = l.id;
   },
   inc(id) { cambiarBorrador(changeQty(S.draft, Number(id), +1)); },
   dec(id) {
@@ -196,6 +228,7 @@ const A = {
     cambiarBorrador({ ...S.draft, mesero: m }, avisa ? `La comanda sin enviar ahora es de ${esc(m)}` : null);
   },
   cancel() {
+    S.mult = 1;
     const n = S.draft.lines.reduce((a, l) => a + l.qty, 0);
     cambiarBorrador(nuevoBorrador(), n ? `Comanda descartada (${n} artículo${n === 1 ? '' : 's'})` : null);
     S.busy = null; S.editing = S.typing = null;
@@ -225,7 +258,7 @@ const A = {
       const folio = d.addTo || (abierta && abierta.folio);
       await refrescar();
       S.draft = nuevoBorrador();       // nada peligroso se hereda: la mesa se borra
-      S.busy = null; S.editing = S.typing = null;
+      S.busy = null; S.editing = S.typing = null; S.mult = 1;
       deshacer.limpiar();               // QA 1: un Deshacer de la comanda anterior ya no aplica
       avisar(r.events.length ? `${OK} ${esc(donde)}, Nº ${folio}${d.addTo ? ' (adicional)' : ''} enviada` : 'Esa comanda ya se había enviado');
     } finally {
@@ -259,7 +292,7 @@ const A = {
   addMore(folio) {
     const n = S.draft.lines.reduce((x, l) => x + l.qty, 0);
     cambiarBorrador({ ...nuevoBorrador(), addTo: folio }, n ? `Se apartó la comanda sin enviar (${n} artículo${n === 1 ? '' : 's'})` : null);
-    S.busy = null; S.view = 'comanda';
+    S.busy = null; S.view = 'comanda'; S.mult = 1;
   },
 
   // Corte
@@ -282,11 +315,6 @@ const A = {
     avisar(`${OK} Turno nuevo abierto`);
   },
 
-  mxJump(k) {
-    const sc = $('.mx-scroll'), sec = document.querySelector(`.mx-sec[data-g="${k}"]`);
-    if (sc && sec) { sc.scrollTop = sec.offsetTop; S.mxScroll = sc.scrollTop; }
-    marcarGrupo(k);
-  },
   async undo() {
     const tipo = tipoDeshacer;
     const antes = deshacer.tomar(actualDe(tipo));
@@ -298,7 +326,7 @@ const A = {
     avisar('Pago deshecho: la cuenta vuelve a Por cobrar');
   }
 };
-const SIN_RENDER = new Set(['noop', 'mxJump']);
+const SIN_RENDER = new Set(['noop']);
 
 async function ejecutar(act, arg) {
   const fn = A[act];
@@ -345,21 +373,6 @@ document.addEventListener('input', function (e) {
   }
 });
 
-// Índice de grupos de la matriz: marca el grupo visible mientras se hace scroll (sin re-render).
-function marcarGrupo(k) {
-  S.mxGroup = k;
-  document.querySelectorAll('.mx-idx button').forEach((b) => b.classList.toggle('on', b.dataset.arg === k));
-}
-document.addEventListener('scroll', function (e) {
-  const sc = e.target;
-  if (!sc.classList || !sc.classList.contains('mx-scroll')) return;
-  S.mxScroll = sc.scrollTop;
-  let cur = null;
-  sc.querySelectorAll('.mx-sec').forEach((sec) => { if (sec.offsetTop <= sc.scrollTop + 40) cur = sec.dataset.g; });
-  if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) cur = sc.querySelector('.mx-sec:last-child').dataset.g;
-  if (cur && cur !== S.mxGroup) marcarGrupo(cur);
-}, true);
-
 // Tema automático por horario, pero NUNCA a media tarea: espera pantalla libre y 60 s sin
 // toques. Si el mesero lo cambió a mano, se respeta hasta la siguiente frontera de horario.
 let temaManual = null, ultimoToque = Date.now();
@@ -383,6 +396,9 @@ async function iniciar() {
   fit();
   const b = await pos.boot();
   CAT = byId(b.catalog);
+  const nav = armarFamilias(b.catalog, FAMILIAS, ubicar, SUBFAMILIAS);
+  NAV = nav.familias;
+  if (nav.sinLugar.length) console.warn('Productos sin familia (no se muestran):', nav.sinLugar.join(', '));
   S.estado = b.state;
   S.pendientes = b.pendientes;
   S.draft = nuevoBorrador();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, enviar, estado } from './helpers.js';
+import { abrir, enviar, estado, ir, ALIM } from './helpers.js';
 
 test('cobrar con método, deshacer y agregar más a una cuenta abierta', async () => {
   const { app, w } = await abrir();
@@ -21,7 +21,7 @@ test('cobrar con método, deshacer y agregar más a una cuenta abierta', async (
   await expect(w.locator('.detail')).toContainText('Flan');
   await w.getByRole('button', { name: '+ Agregar más' }).click();
   await expect(w.locator('.adding')).toHaveText('Agregando a esta cuenta');
-  await w.getByRole('button', { name: 'Postres', exact: true }).click();
+  await ir(w, ALIM, 'Postres');
   await w.getByRole('button', { name: /^Churros/ }).click();
   await w.getByRole('button', { name: /^Enviar 1 nuevo · Mesa 2/ }).click();
   await expect(w.locator('.who-btn')).toContainText('Elige mesa');

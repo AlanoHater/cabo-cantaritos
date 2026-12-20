@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio, crearDeshacer } from './model.js';
-import { FAVS, CATS, NOTAS_POR_CAT, METODOS } from './ui-config.js';
+import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio, crearDeshacer, armarFamilias, subAlCambiar } from './model.js';
+import { NOTAS_POR_CAT, METODOS, FAMILIAS, SUBFAMILIAS, ubicar } from './ui-config.js';
 import { buildCatalog, byId } from '../domain/catalog.js';
 import { KITCHEN } from '../domain/menu-cocina.js';
 import { BAR_MENU } from '../domain/menu-cantaritos.js';
@@ -57,11 +57,48 @@ test('crearDeshacer: vale solo si nada cambió desde la acción (QA 1 y 2)', () 
   assert.equal(u.mensaje(), null);
 });
 
-test('ui-config: favoritos existen y cada categoría tiene notas', () => {
+test('ui-config: cada categoría real tiene notas y los métodos de pago', () => {
   const M = byId(buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU }));
-  for (const id of FAVS) assert.ok(M.get(id), `favorito inexistente: ${id}`);
-  assert.equal(CATS[0], 'Cantaritos');
-  const catsReales = new Set([...M.values()].map((p) => p.cat));
-  for (const c of CATS) { assert.ok(catsReales.has(c), `categoría sin productos: ${c}`); assert.ok(NOTAS_POR_CAT[c]); }
+  for (const c of new Set([...M.values()].map((p) => p.cat))) assert.ok(NOTAS_POR_CAT[c], `categoría sin notas: ${c}`);
   assert.deepEqual(METODOS.map((m) => m.id), ['efectivo', 'tarjeta', 'transferencia']);
+});
+
+// ============ Navegación: familia → subfamilia → producto (POS del cliente) ============
+const CATALOGO = buildCatalog({ kitchen: KITCHEN, bar: BAR_MENU });
+const NAV = armarFamilias(CATALOGO, FAMILIAS, ubicar, SUBFAMILIAS);
+const fam = (id) => NAV.familias.find((f) => f.id === id);
+const sub = (f, k) => fam(f).subs.find((s) => s.key === k);
+
+test('armarFamilias: cada producto del catálogo tiene lugar', () => {
+  assert.deepEqual(NAV.sinLugar, []);
+  const total = NAV.familias.reduce((a, f) => a + f.subs.reduce((b, s) => b + s.items.length, 0), 0);
+  assert.equal(total, CATALOGO.length);   // ninguno aparece dos veces
+});
+
+test('armarFamilias: el orden de familias es el del POS', () => {
+  assert.deepEqual(NAV.familias.map((f) => f.id), ['ch', 'med', 'gde', 'licores', 'alimentos', 'promos']);
+  assert.deepEqual(fam('ch').subs.map((s) => s.label), ['Tequila', 'Mezcal', 'Ron Vodka Gin', 'Sabores']);
+});
+
+test('armarFamilias: CH · Tequila trae solo cantaritos chicos de tequila, en el orden del menú', () => {
+  const items = sub('ch', 'tequila').items;
+  assert.ok(items.length > 20);
+  assert.ok(items.every((p) => p.size === 'ch' && p.group === 'tequila'));
+  assert.equal(items[0].id, 'C-tequila-jose-cuervo-especial-ch');
+  assert.ok(items.some((p) => p.id === 'C-tequila-patron-reposado-ch'));
+});
+
+test('armarFamilias: ron y vodka/gin juntos; whisky solo en Licores (no tiene cantarito)', () => {
+  const rvg = sub('med', 'rvg').items.map((p) => p.group);
+  assert.ok(rvg.includes('ron') && rvg.includes('vodka'));
+  for (const f of ['ch', 'med', 'gde']) assert.ok(!fam(f).subs.some((s) => s.key === 'whisky'));
+  assert.ok(sub('licores', 'whisky').items.every((p) => p.size === 'shot'));
+  assert.ok(sub('licores', 'tequila').items.every((p) => p.size === 'shot'));
+});
+
+test('subAlCambiar: conserva la subfamilia si existe; si no, ninguna (se ven las tarjetas)', () => {
+  assert.equal(subAlCambiar(fam('med'), 'mezcal'), 'mezcal');
+  assert.equal(subAlCambiar(fam('ch'), 'whisky'), null);
+  assert.equal(subAlCambiar(fam('alimentos'), null), null);
+  assert.equal(subAlCambiar(fam('promos'), 'tequila'), null);
 });

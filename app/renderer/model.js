@@ -41,6 +41,27 @@ export function resumenCorte(accounts) {
   };
 }
 
+// Navegación de la comanda: familia → subfamilia → productos, en el orden de `familias` y, dentro
+// de cada subfamilia, en el del catálogo (que sigue el del menú). `sinLugar` junta los IDs que
+// `ubicar` no supo acomodar: así un producto nunca desaparece en silencio.
+export function armarFamilias(productos, familias, ubicar, nombres) {
+  const out = familias.map((f) => ({ ...f, subs: f.subs.map((key) => ({ key, label: nombres[key] || key, items: [] })) }));
+  const sinLugar = [];
+  for (const p of productos) {
+    const u = ubicar(p);
+    const f = u && out.find((x) => x.id === u.fam);
+    const s = f && f.subs.find((x) => x.key === u.sub);
+    if (s) s.items.push(p); else sinLugar.push(p.id);
+  }
+  return { familias: out, sinLugar };
+}
+
+// Al cambiar de familia se conserva la subfamilia (CH · Tequila → MED · Tequila). Si la nueva
+// familia no la tiene, null: se ven sus tarjetas y las botellas esperan a que se elija el licor.
+export function subAlCambiar(fam, subActual) {
+  return fam.subs.some((s) => s.key === subActual) ? subActual : null;
+}
+
 export function pendientesPorFolio(jobs) {
   const m = new Map();
   for (const j of jobs) m.set(j.folio, [...(m.get(j.folio) || []), j]);

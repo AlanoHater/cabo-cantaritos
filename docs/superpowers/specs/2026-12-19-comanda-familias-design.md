@@ -19,9 +19,10 @@ siga siendo intuitivo. Solo diseño (capa visual), en una rama aparte (`diseno-c
 ## Objetivos
 
 - Mismos nombres y mismo orden de familias y subfamilias que su POS (reconocer, no recordar).
-- Una sola pantalla: familias siempre visibles a la izquierda, subfamilias como pestañas arriba,
-  productos en rejilla. Sin pantalla de "Regresar a familias".
-- Cambiar de familia conserva la subfamilia si existe en la nueva (CH · Tequila → MED · Tequila).
+- Familias siempre visibles a la izquierda. Al elegir una, primero se elige el tipo de licor (o la
+  sección) en tarjetas; las botellas no se ven hasta entonces (decisión del cliente, 2026-12-19).
+- Cambiar de familia conserva la subfamilia si existe en la nueva (CH · Tequila → MED · Tequila);
+  si no existe, se ven las tarjetas de la nueva familia.
 - Agregar **Repetir último** y **×Cantidad** (ahorran toques).
 - Se integra: riel, hoja de comanda, temas día/noche, tokens y roles de color sin cambios.
 
@@ -47,10 +48,14 @@ siga siendo intuitivo. Solo diseño (capa visual), en una rama aparte (`diseno-c
 
 ## Diseño
 
-- **Familias** (columna izquierda, donde hoy están las categorías): los tres cantaritos llevan un
-  pictograma de cantarito en tres tamaños para distinguirlos de un vistazo. Contador de artículos
-  de esa familia que ya están en la comanda (verde botella, como hoy).
-- **Subfamilias** (pestañas arriba, mismo control que el índice de la matriz).
+- **Familias** (columna izquierda, donde hoy están las categorías): solo texto, con la talla
+  (CH/MED/GDE) grande. Sin íconos ni colores por familia: el color ya marca estados (seleccionado,
+  Enviar, pendiente). Contador de artículos de esa familia que ya están en la comanda.
+- **Subfamilias**: tarjetas grandes que llenan el área (4 → 2×2; 5–6 → 3×2) con cuántas opciones
+  hay y cuántas ya van en la comanda; sin productos, punteada y deshabilitada. Ya elegida, una
+  miga "‹ Cantaritos MED" arriba de la rejilla regresa a las tarjetas; tocar la familia abierta
+  también. Se descartó el desplegable bajo la familia: con 6 subfamilias a ≥52 px no cabe en la
+  columna sin scroll.
 - **Productos**: rejilla de botones; marca grande, precio chico; ×N si ya está en la comanda;
   agotado punteado como hoy.
 - **Ubicación de productos** (supuestos provisionales en `ui-config.js`):

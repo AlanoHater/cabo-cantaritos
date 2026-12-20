@@ -2,16 +2,33 @@
 // dueño responda la fase 0 (docs/PLAN-MAESTRO.md): cambiar un supuesto es editar este archivo.
 import { EXCL_PLATOS } from '../domain/draft.js';
 
-// Orden del riel de categorías. Cantaritos primero: es la especialidad y abre por defecto.
-export const CATS = ['Cantaritos', 'Entradas', 'Platos fuertes', 'Bebidas', 'Cócteles', 'Postres'];
-
-// 4 favoritos fijos (los define el dueño; nunca se reordenan solos). IDs por slug de marca.
-export const FAVS = [
-  'C-tequila-jose-cuervo-especial-ch',
-  'C-tequila-jose-cuervo-especial-med',
-  'C-tequila-jose-cuervo-especial-gde',
-  'C-tequila-don-julio-70-med'
+// Familias → subfamilias, con los nombres y el orden del POS que ya usa el restaurante (fotos del
+// 2026-12-19). La talla del cantarito es la familia: primero CH/MED/GDE, luego el licor, luego la marca.
+// Sabores y Promociones aún no tienen productos (el dueño debe pasar la lista).
+const SUBS_CANTARITO = ['tequila', 'mezcal', 'rvg', 'sabores'];
+export const FAMILIAS = [
+  { id: 'ch', label: 'Cantaritos', tam: 'CH', subs: SUBS_CANTARITO },
+  { id: 'med', label: 'Cantaritos', tam: 'MED', subs: SUBS_CANTARITO },
+  { id: 'gde', label: 'Cantaritos', tam: 'GDE', subs: SUBS_CANTARITO },
+  { id: 'licores', label: 'Licores y cerveza', subs: ['tequila', 'mezcal', 'rvg', 'whisky', 'cocteles', 'cerveza'] },
+  { id: 'alimentos', label: 'Alimentos y sin alcohol', subs: ['entradas', 'platos', 'postres', 'bebidas'] },
+  { id: 'promos', label: 'Promociones', subs: [] }
 ];
+export const SUBFAMILIAS = {
+  tequila: 'Tequila', mezcal: 'Mezcal', rvg: 'Ron Vodka Gin', sabores: 'Sabores', whisky: 'Whisky',
+  cocteles: 'Cócteles', cerveza: 'Cerveza',
+  entradas: 'Entradas', platos: 'Platos fuertes', postres: 'Postres', bebidas: 'Bebidas sin alcohol'
+};
+
+// Dónde aparece cada producto en la comanda: { fam, sub } con claves de FAMILIAS / SUBFAMILIAS.
+// Un producto sin lugar no se muestra (la prueba de model.test.js exige que no quede ninguno).
+const SUB_DE_GRUPO = { tequila: 'tequila', mezcal: 'mezcal', ron: 'rvg', vodka: 'rvg', whisky: 'whisky' };
+export function ubicar(p) {
+  // Cantaritos: la talla es la familia; los shots van a Licores con las mismas subfamilias.
+  if (p.cat === 'Cantaritos') return { fam: p.size === 'shot' ? 'licores' : p.size, sub: SUB_DE_GRUPO[p.group] };
+  // TODO(human): el resto del menú (p.cat: Entradas, Platos fuertes, Bebidas, Cócteles, Postres).
+  return null;
+}
 
 // Notas rápidas por categoría (QA: no "término medio" en una bebida).
 export const NOTAS_POR_CAT = {
