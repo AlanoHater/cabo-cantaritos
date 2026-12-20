@@ -9,7 +9,8 @@
     "start": "electron .",
     "test": "node --test \"domain/**/*.test.js\" \"store/**/*.test.js\" \"service/**/*.test.js\" \"renderer/**/*.test.js\"",
     "e2e": "playwright test",
-    "spike": "electron main/print-spike.js"
+    "spike": "electron main/print-spike.js",
+    "tickets": "node scripts/ten-tickets.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

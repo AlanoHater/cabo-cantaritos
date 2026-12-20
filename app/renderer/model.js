@@ -1,12 +1,12 @@
 // Lógica de pantalla pura (sin DOM): se prueba con node:test.
-import { accountTotal } from '../domain/ledger.js';
+import { accountTotal, paymentSummary } from '../domain/ledger.js';
 
 // Mesa → folio de su cuenta abierta. Solo las etiquetas "Mesa N".
 export function mesasOcupadas(accounts) {
   const m = new Map();
   for (const a of accounts) {
     const r = /^Mesa (\d+)$/.exec(a.label);
-    if (a.estado === 'abierta' && r) m.set(Number(r[1]), a.folio);
+    if (a.estado === 'abierta' && (a.tableId || r)) m.set(a.tableId || Number(r[1]), a.folio);
   }
   return m;
 }
@@ -20,13 +20,16 @@ export function hace(desdeIso, ahoraMs) {
 // Resumen del turno. Venta = cuentas pagadas, con el precio congelado de cada línea.
 export function resumenCorte(accounts) {
   const pagadas = accounts.filter((a) => a.estado === 'pagada');
+  const amounts = paymentSummary(pagadas);
   const porMetodo = {};
+  if (amounts.cash) porMetodo.efectivo = amounts.cash;
+  if (amounts.card) porMetodo.tarjeta = amounts.card;
+  if (amounts.transfer) porMetodo.transferencia = amounts.transfer;
   const prods = new Map();
   let totalCents = 0;
   for (const a of pagadas) {
     const t = accountTotal(a);
     totalCents += t;
-    porMetodo[a.method] = (porMetodo[a.method] || 0) + t;
     for (const l of a.lines) {
       const p = prods.get(l.pid) || { name: l.name, qty: 0, cents: 0 };
       p.qty += l.qty; p.cents += l.qty * l.priceCents;

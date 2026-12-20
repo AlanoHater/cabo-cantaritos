@@ -1,0 +1,54 @@
+import { test, expect } from '@playwright/test';
+import { abrir, estado } from './helpers.js';
+
+test('el mapa conserva nombres, posiciones y cuentas al reiniciar', async () => {
+  let { app, w } = await abrir({}, 'map');
+  const click = act => w.locator('[data-act="' + act + '"]').first().click();
+  const seat = id => w.locator('.seat[data-arg="' + id + '"]');
+  try {
+    const dir = await app.evaluate(({ app }) => app.getPath('userData'));
+    await seat(1).click();
+    await w.getByRole('button', {name:'MED Don Julio 70'}).click();
+    await click('send');
+    await click('editLayout');
+    await expect(w.locator('[data-act=removeTable]')).toBeDisabled();
+    await w.locator('#tableName').fill('Palapa');
+    const box = await seat(1).boundingBox();
+    await w.mouse.move(box.x + 25, box.y + 25);
+    await w.mouse.down();
+    await w.mouse.move(box.x + 130, box.y + 70, {steps: 8});
+    await w.mouse.up();
+    const left = await seat(1).evaluate(el => el.style.left);
+    expect(parseInt(left)).toBeGreaterThan(250);
+    await seat(2).click();
+    await click('removeTable');
+    await click('addTable');
+    await w.locator('#tableName').fill('Palapa');
+    await click('saveLayout');
+    await expect(w.locator('#toasts')).toContainText('nombre diferente');
+    await w.locator('#tableName').fill('Ventana');
+    await click('saveLayout');
+    await expect(w.locator('.editing')).toHaveCount(0);
+    await app.close();
+    ({ app, w } = await abrir({ CABO_DATA_DIR: dir }, 'map'));
+    await expect(seat(1)).toContainText('Palapa');
+    await expect(seat(1)).toHaveClass(/taken/);
+    expect(await seat(1).evaluate(el => el.style.left)).toBe(left);
+    await expect(seat(2)).toHaveCount(0);
+    await expect(seat(16)).toContainText('Ventana');
+    await click('editLayout');
+    await w.locator('#tableName').fill('Otro nombre');
+    await click('cancelLayout');
+    await expect(seat(1)).toContainText('Palapa');
+    await seat(16).click();
+    await w.getByRole('button', {name:'MED Don Julio 70'}).click();
+    await click('send');
+    await expect(w.locator('.taken.seat')).toHaveCount(2);
+    expect((await estado(w)).accounts.map(a => a.label)).toEqual(['Palapa','Ventana']);
+    await click('nav');
+    await w.locator('.rail [data-arg=comanda]').click();
+    await w.locator('.who-btn').click();
+    await expect(w.locator('.mesa-grid .busy')).toHaveCount(2);
+    await expect(w.locator('.mesa-grid')).toContainText('Palapa');
+  } finally { await app.close(); }
+});

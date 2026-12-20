@@ -34,7 +34,7 @@ test('flujo del día: abrir, agregar, pagar, cerrar corte y replay', () => {
   assert.equal(s.nextFolio, 49);
   assert.deepEqual(s.accounts.get('0048').lines.map((l) => l.pid), ['P-011', 'P-001']);
   assert.equal(new Set(s.accounts.get('0048').lines.map((l) => l.id)).size, 2);   // ids de línea únicos en la cuenta
-  // CloseCorte con cuentas abiertas → error
+  // Un cierre con cuentas pendientes requiere confirmar la versión mostrada.
   assert.deepEqual(decide(s, { type: 'CloseCorte', commandId: 'cx', at: T2 }), { error: 'cuentas_abiertas' });
   // QA #3: corte cerrado bloquea envíos
   s = run(s, { type: 'PayAccount', commandId: 'c3', folio: '0048', method: 'efectivo', at: T2 }, ALL_EVENTS);

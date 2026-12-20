@@ -1,10 +1,12 @@
 // Vistas: funciones puras que reciben el estado de la UI y devuelven HTML.
 // Convenciones del prototipo: data-act / data-arg para acciones, data-in para campos.
-import { fmtMXN } from '../domain/money.js';
-import { accountTotal } from '../domain/ledger.js';
+import { tableName } from '../domain/layout.js';
+import { tableDialog, options } from './floor.js';
+import { fmtMXN, toCents } from '../domain/money.js';
+import { accountTotal, cardTip, paymentSummary } from '../domain/ledger.js';
 import { draftTotal } from '../domain/draft.js';
 import { splitByDest } from '../domain/routing.js';
-import { CATS, FAVS, NOTAS_POR_CAT, MESEROS, MESAS, METODOS, RESTAURANTE } from './ui-config.js';
+import { CATS, FAVS, NOTAS_POR_CAT, MESEROS, METODOS, OPCIONES_PAGO, RESTAURANTE } from './ui-config.js';
 import { mesasOcupadas, hace, resumenCorte, pendientesPorFolio } from './model.js';
 import { I } from './icons.js';
 
@@ -13,8 +15,8 @@ const pesos0 = (c) => '$' + String(Math.round(c / 100)).replace(/\B(?=(\d{3})+(?
 const arts = (n) => n + (n === 1 ? ' artículo' : ' artículos');
 const cuenta = (lines) => lines.reduce((a, l) => a + l.qty, 0);
 const hhmm = (iso) => iso.slice(11, 16);
-const DEST_TXT = { cocina: 'Cocina', barra: 'Barra' };
-const METODO_TXT = Object.fromEntries(METODOS.map((m) => [m.id, m.label]));
+const DEST_TXT = { cocina: 'Cocina', barra: 'Barra', propinas: 'Propinas en tarjeta' };
+const METODO_TXT = Object.fromEntries(OPCIONES_PAGO.map((m) => [m.id, m.label]));
 
 const abiertas = (S) => S.estado.accounts.filter((a) => a.estado === 'abierta');
 export const cuentaDe = (S, folio) => S.estado.accounts.find((a) => a.folio === folio) || null;
@@ -24,8 +26,9 @@ export function destinoTxt(S) {
   const d = S.draft;
   if (d.addTo) { const a = cuentaDe(S, d.addTo); return a ? a.label : 'Nº ' + d.addTo; }
   if (!d.target) return null;
-  if (d.target.kind === 'mesa') return 'Mesa ' + d.target.n;
+  if (d.target.kind === 'mesa') return tableName(S.plan.tables, d.target.n);
   const n = String(d.target.name || '').trim();
+  if (d.target.kind === 'cliente') return 'Cliente · ' + n;
   return n ? 'Para llevar · ' + n : 'Para llevar';
 }
 
@@ -39,6 +42,7 @@ export function rail(S, ahora) {
   return `
   <nav class="rail">
     <div class="rail-logo">${esc(RESTAURANTE)}</div>
+    ${btn('map', 'Mesas')}
     ${btn('comanda', 'Comanda', sinEnviar ? `<span class="rb num">${sinEnviar}</span><span class="sub">Sin enviar</span>` : '')}
     ${btn('dia', 'Cuentas', nAbiertas ? `<span class="rb num">${nAbiertas}</span>` : '')}
     <div class="rail-sep">
@@ -125,7 +129,7 @@ function hoja(S, CAT) {
 
   let cuerpo = '';
   if (S.busy && base) {
-    cuerpo += `<div class="prompt"><b>Mesa ${S.busy.mesa} ya tiene una cuenta abierta</b><span class="num">Nº ${base.folio} de ${esc(base.mesero)}, abierta a las ${hhmm(base.openedAt)}, ${fmtMXN(accountTotal(base))}</span></div>`;
+    cuerpo += `<div class="prompt"><b>${esc(base.label)} ya tiene una cuenta abierta</b><span class="num">Nº ${base.folio} de ${esc(base.mesero)}, abierta a las ${hhmm(base.openedAt)}, ${fmtMXN(accountTotal(base))}</span></div>`;
   }
   if (base) {
     // QA 10: lo ya enviado se ve con sus notas.
@@ -172,7 +176,7 @@ function hoja(S, CAT) {
       </div>
       <div class="lines">${cuerpo}</div>
       ${pendientesHtml(S.pendientes)}
-      <div class="totals num"><div class="trow big"><span>${d.addTo ? 'Nuevo' : 'Total'}</span><span>${fmtMXN(total)}</span></div>${base && d.addTo ? `<div class="trow" style="color:var(--gris);font-size:17px"><span>Cuenta con lo nuevo</span><span>${fmtMXN(accountTotal(base) + total)}</span></div>` : ''}</div>
+      <div class="totals num"><div class="trow big"><span>${d.addTo ? 'Nuevo' : 'Total'}</span><span>${fmtMXN(total)}</span></div>${base && d.addTo ? `<div class="trow" style="color:var(--gris);font-size:17px"><span>Cuenta con lo nuevo</span><span>${fmtMXN(accountTotal({ ...base, lines: [...base.lines, { priceCents: total, qty: 1 }] }))}</span></div>` : ''}</div>
       <div class="actions">${acciones}</div>
     </aside>`;
 }
@@ -222,7 +226,7 @@ function pendientesHtml(jobs, compacto = false) {
 
 // ============================== Cuentas ==============================
 export function viewCuentas(S, CAT, ahoraMs) {
-  const todas = S.estado.accounts;
+  const todas = S.estado.accounts.filter(a => ['abierta','pagada'].includes(a.estado));
   const abiertasL = todas.filter((a) => a.estado === 'abierta').sort((a, b) => a.openedAt.localeCompare(b.openedAt));
   const cerradas = todas.filter((a) => a.estado !== 'abierta').sort((a, b) => b.folio.localeCompare(a.folio));
   const enAbiertas = S.dia.filtro === 'abierta';
@@ -237,12 +241,14 @@ export function viewCuentas(S, CAT, ahoraMs) {
     <div class="trow-d ${sel && a.folio === sel.folio ? 'sel' : ''}" style="${cols}" role="button" tabindex="0" data-act="daySel" data-arg="${a.folio}">
       <b class="num">${a.folio}</b>
       ${enAbiertas
-        ? `<span>${esc(a.label)}${faltan.has(a.folio) ? ' <span class="badge fail">! Falta imprimir</span>' : ''}</span><span>${esc(a.mesero)}</span><span class="age num">${hace(a.openedAt, ahoraMs)}</span><b class="r num">${fmtMXN(accountTotal(a))}</b>`
+        ? `<span class="account-label">${esc(a.label)}${a.carried ? '<small>Turno anterior</small>' : ''}${faltan.has(a.folio) ? ' <span class="badge fail">! Falta imprimir</span>' : ''}</span><span>${esc(a.mesero)}</span><span class="age num">${hace(a.openedAt, ahoraMs)}</span><b class="r num">${fmtMXN(accountTotal(a))}</b>`
         : `<span class="num">${hhmm(a.openedAt)}</span><span>${esc(a.label)}</span><span>${esc(a.mesero)}</span><b class="r num">${fmtMXN(accountTotal(a))}</b>${badge(a)}`}
     </div>`;
   return `
   <header class="topbar">
-    <div class="title">Cuentas de hoy</div>
+    <div class="title">Cuentas</div>
+    ${S.estado.corteCerrado ? '<button class="report-link" data-act="nav" data-arg="corte">Ir a corte</button>' :
+      '<button class="report-link" data-act="nameAccount">+ Cuenta a nombre</button>'}
     <div class="spacer"></div>
     <div class="pills">
       <button class="pill ${enAbiertas ? 'on' : ''}" data-act="dayFilter" data-arg="abierta">Por cobrar<span class="c num">${abiertasL.length}</span></button>
@@ -269,36 +275,46 @@ function detalle(S, CAT, a, faltan) {
     <aside class="detail">
       <h3>${esc(a.label)}</h3>
       <div class="meta num"><span class="folio">Nº ${a.folio}</span><span>${esc(a.mesero)}</span><span>${hhmm(a.openedAt)}</span>${abierta ? '' : badge(a)}</div>
+      ${a.carried ? `<div class="carry-date">Pendiente desde el ${esc(a.openedAt.slice(0,10))}</div>` : ''}
       <div class="items">
         ${a.lines.map((l) => `<div class="ditem"><b class="num">${l.qty}×</b><span class="nm">${esc(l.name)}${l.notes.length ? `<small>↳ ${esc(l.notes.join(', '))}</small>` : ''}</span><span class="amt num">${fmtMXN(l.qty * l.priceCents)}</span></div>`).join('')}
       </div>
       ${pendientesHtml(faltan, true)}
+      ${a.discount ? `<b>Descuento · ${a.discount}%</b>` : ''}
+      <button class="btn ghost receipt" data-act="receipt" data-arg="${a.folio}">Imprimir ticket</button>
       <div class="trow big num" style="font-size:30px"><span>Total</span><span>${fmtMXN(total)}</span></div>
-      ${abierta ? `
+      ${a.cashCents ? `<div class="tip-line">Efectivo <b>${fmtMXN(a.cashCents)}</b></div>
+        <div class="tip-line">Consumo con tarjeta <b>${fmtMXN(total - a.cashCents)}</b></div>` : ''}
+      ${a.receivedCents !== undefined ? `<div class="tip-line">Recibido <b>${fmtMXN(a.receivedCents)}</b></div>
+        <div class="tip-line">Cambio <b>${fmtMXN(a.receivedCents - total)}</b></div>` : ''}
+      ${abierta && S.estado.corteCerrado ? '<button class="btn primary" data-act="openTurno">Abrir turno nuevo</button>' : abierta ? `
         <button class="btn primary" data-act="cobrar" data-arg="${a.folio}">Cobrar · ${fmtMXN(total)}</button>
-        <button class="btn ghost" data-act="addMore" data-arg="${a.folio}">+ Agregar más</button>`
-        : `<div class="strip pagada">✓ Pagada · ${esc(METODO_TXT[a.method] || a.method)}</div>`}
+        <button class="btn ghost" data-act="addMore" data-arg="${a.folio}">+ Agregar más</button>
+        <button class="btn ghost receipt" data-act="nameAccount" data-arg="${a.folio}">${a.label.startsWith('Cliente · ') ? 'Cambiar nombre' : 'Dejar a nombre de cliente'}</button>`
+        : `${a.tipCents ? `<div class="tip-line">Propina (${a.tipBasisPoints / 100}%) <b>${fmtMXN(a.tipCents)}</b></div><div class="tip-line">Cargo en tarjeta <b>${fmtMXN(total - (a.cashCents || 0) + a.tipCents)}</b></div>` : ''}<div class="strip pagada">✓ Pagada · ${esc(METODO_TXT[a.method] || a.method)}</div>`}
     </aside>`;
 }
 
 // ============================== Corte ==============================
 export function viewCorte(S, fechaTxt) {
   const r = resumenCorte(S.estado.accounts);
+  const amounts = paymentSummary(S.estado.accounts);
   const ab = abiertas(S);
   const cerrado = S.estado.corteCerrado;
   const aviso = cerrado
-    ? '<div class="notice ok">✓ Corte cerrado. Abre un turno nuevo para seguir vendiendo.</div>'
+    ? `<div class="notice ok">✓ Corte cerrado. ${ab.length ? 'Las cuentas pendientes pasarán al siguiente turno.' : 'Abre un turno nuevo para seguir vendiendo.'}</div>`
     : ab.length
-      ? `<div class="notice pend"><span class="spacer"><b>${ab.length === 1 ? 'Falta 1 cuenta' : `Faltan ${ab.length} cuentas`} por cobrar:</b> ${ab.map((a) => esc(a.label)).join(', ')}</span><button class="btn ghost" data-act="seeOpen">Ver por cobrar</button></div>`
+      ? `<div class="notice pend"><span class="spacer"><b>${ab.length === 1 ? 'Falta 1 cuenta' : `Faltan ${ab.length} cuentas`} por cobrar:</b> ${ab.slice(0, 3).map(a => esc(a.label)).join(', ')}${ab.length > 3 ? ' y ' + (ab.length - 3) + ' más' : ''}</span><button class="btn ghost" data-act="seeOpen">Ver por cobrar</button></div>`
       : '<div class="notice ok">✓ Todo cobrado. Listo para cerrar</div>';
   const maxTop = Math.max(1, ...r.top.map((p) => p.cents));
   return `
   <header class="topbar">
     <div class="title">Corte del turno</div>
-    <div class="subtitle">${esc(fechaTxt)}</div>
+    <div class="subtitle">${esc(fechaTxt)}</div><div class="spacer"></div><button class="report-link" data-act="reports">Cierre y reportes ↗</button>
   </header>
   <div class="corte">
     ${aviso}
+    ${pendientesHtml(S.pendientes.filter(j => j.dest === 'propinas'))}
     <div class="kpis num">
       <div class="kpi hero"><div class="k">Total vendido</div><div class="v">${fmtMXN(r.totalCents)}</div></div>
       <div class="kpi"><div class="k">Cuentas pagadas</div><div class="v">${r.cuentas}</div></div>
@@ -307,8 +323,12 @@ export function viewCorte(S, fechaTxt) {
     </div>
     <div class="panels">
       <div class="panel">
-        <h4>Por método de pago</h4>
-        <div class="metodos">${METODOS.map((m) => `<div class="srow num"><span>${m.label}</span><b class="r">${fmtMXN(r.porMetodo[m.id] || 0)}</b></div>`).join('')}</div>
+        <h4>Ventas por método de pago</h4>
+        <div class="metodos">${METODOS.map((m) => `<div class="srow num"><span>${m.label}</span><b class="r">${fmtMXN(r.porMetodo[m.id] || 0)}</b></div>`).join('')}
+          <div class="srow num tips-divider"><span>Propinas de tarjeta entregadas en efectivo</span><b class="r">${fmtMXN(amounts.tips)}</b></div>
+          <div class="srow num"><span>Total en terminal</span><b class="r">${fmtMXN(amounts.terminal)}</b></div>
+          <div class="srow num"><span>Efectivo neto del turno</span><b class="r">${fmtMXN(amounts.drawer)}</b></div>
+        </div>
       </div>
       <div class="panel">
         <h4>Lo más vendido <span>cantidad e importe</span></h4>
@@ -318,37 +338,158 @@ export function viewCorte(S, fechaTxt) {
     <div class="corte-actions">
       ${cerrado
         ? '<button class="btn primary" data-act="openTurno">Abrir turno nuevo</button>'
-        : `<button class="btn ghost" data-act="modal" data-arg="corte" ${ab.length ? 'disabled' : ''}><span class="stack">Cerrar corte…${ab.length ? '<small>Cobra las abiertas</small>' : ''}</span></button>`}
+        : `<button class="btn ghost" data-act="modal" data-arg="corte">Cerrar corte…</button>`}
     </div>
   </div>`;
 }
 
 // ============================== Ventanas ==============================
+function paymentKeys() {
+  const key = (value, label = value) => `<button data-act="paymentKey" data-arg="${value}">${label}</button>`;
+  return `<div class="tip-keys">${[1,2,3,4,5,6,7,8,9,'.',0].map(v => key(v)).join('')}${key('back','Borrar')}</div>`;
+}
+
+function cashPayment(S, a) {
+  const amount = accountTotal(a);
+  const entry = S.pago.entry;
+  const received = toCents(Number(entry));
+  const change = received - amount;
+  const enough = entry !== '' && change >= 0;
+  return `<div class="card-payment num">
+    <div class="tip-summary">
+      <div class="tip-line"><span>Total a cobrar</span><b>${fmtMXN(amount)}</b></div>
+      <div class="tip-line"><span>Recibido</span><b>${fmtMXN(received)}</b></div>
+      <div class="cash-change ${enough ? 'ready' : ''}" aria-live="polite">
+        ${change < 0 ? 'Falta por recibir' : 'Cambio a entregar'}
+        <strong>${fmtMXN(Math.abs(change))}</strong>
+      </div>
+      <button class="btn primary" data-act="confirmCash" ${!enough || S.ocupado ? 'disabled' : ''}>Confirmar cobro · ${fmtMXN(amount)}</button>
+      <button class="btn quiet" data-act="modal" data-arg="pago">Volver</button>
+    </div>
+    <div class="tip-pad">
+      <div class="tip-line">Paga con <output>&#36;${entry || '0'}</output></div>
+      <div class="cash-presets">
+        <button data-act="cashPreset" data-arg="${(amount / 100).toFixed(2)}">Exacto</button>
+        ${[100,200,500,1000].map(v => `<button data-act="cashPreset" data-arg="${v}">&#36;${v}</button>`).join('')}
+      </div>
+      ${paymentKeys()}
+    </div>
+  </div>`;
+}
+
+
+function splitPayment(S, a) {
+  const total = accountTotal(a);
+  const cash = toCents(Number(S.pago.entry));
+  const valid = cash > 0 && cash < total;
+  return `<div class="card-payment num">
+    <div class="tip-summary">
+      <div class="tip-line">Total de la cuenta <b>${fmtMXN(total)}</b></div>
+      <div class="tip-line">Efectivo <b>${fmtMXN(cash)}</b></div>
+      <div class="cash-change ${valid ? 'ready' : ''}" aria-live="polite">
+        Resto con tarjeta <strong>${fmtMXN(Math.max(0, total - cash))}</strong>
+        ${cash >= total ? 'Ingresa menos del total para dividir el pago.' : 'La propina se calcula sobre este importe.'}
+      </div>
+      <button class="btn primary" data-act="splitNext" ${valid ? '' : 'disabled'}>Continuar con tarjeta</button>
+      <button class="btn quiet" data-act="modal" data-arg="pago">Volver</button>
+    </div>
+    <div class="tip-pad">
+      <div class="tip-line">Parte en efectivo <output>&#36;${S.pago.entry || '0'}</output></div>
+      <div class="cash-presets">
+        ${[50,100,200,500,1000].map(v => `<button data-act="cashPreset" data-arg="${v}" ${v * 100 >= total ? 'disabled' : ''}>&#36;${v}</button>`).join('')}
+      </div>
+      ${paymentKeys()}
+    </div>
+  </div>`;
+}
+
+function cardPayment(S, a) {
+  const percent = S.pago.entry;
+  const cash = S.pago.cashCents || 0;
+  const amount = accountTotal(a) - cash;
+  const tip = cardTip(a, Math.round(Number(percent) * 100), cash);
+  return `<div class="card-payment num">
+    <div class="tip-summary">
+      ${cash ? `<div class="tip-line">Efectivo <b>${fmtMXN(cash)}</b></div>` : ''}
+      <div class="tip-line"><span>${cash ? 'Consumo con tarjeta' : 'Consumo'}</span><b>${fmtMXN(amount)}</b></div>
+      <div class="tip-line"><span>Propina</span><b>${fmtMXN(tip)}</b></div>
+      <div class="tip-charge">Total a cobrar con tarjeta<strong>${fmtMXN(amount + tip)}</strong></div>
+      <div class="drawer-out">Entregar de caja <b>${fmtMXN(tip)}</b></div>
+      <button class="btn primary" data-act="confirmCard" ${S.ocupado ? 'disabled' : ''}>${cash ? 'Confirmar pago mixto' : 'Confirmar cobro · ' + fmtMXN(amount + tip)}</button>
+      <button class="btn quiet" data-act="${cash ? 'splitBack' : 'modal'}" data-arg="pago">Volver</button>
+    </div>
+    <div class="tip-pad">
+      <div class="tip-line">Propina <output aria-live="polite">${percent || '0'} %</output></div>
+      <div class="tip-presets">${['0','10','15','20'].map(v => `<button class="${Number(percent) === Number(v) ? 'on' : ''}" data-act="tipPreset" data-arg="${v}">${v === '0' ? 'Sin propina' : v + '%'}</button>`).join('')}</div>
+      ${paymentKeys()}
+    </div>
+  </div>`;
+}
+
+
 export function overlay(S) {
   const sheet = (titulo, cuerpo) => `<div class="scrim" data-act="closeModal"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(titulo)}" data-act="noop"><h2>${esc(titulo)}</h2>${cuerpo}</div></div>`;
+  if (S.modal === 'options') return '<div class="scrim" data-act="closeModal"><div class="sheet menu-sheet" data-act="noop">' + options(S, true) + '</div></div>';
+  if (S.selection && ['choose','info','move','split','cancel','waiter','discount'].includes(S.modal)) return tableDialog(S, sheet);
+  if (S.modal === 'customer') {
+    const a = cuentaDe(S, S.naming);
+    const current = a?.label.startsWith('Cliente · ') ? a.label.slice('Cliente · '.length) : '';
+    return sheet(a ? 'Cuenta Nº ' + a.folio : 'Cuenta a nombre', `<div class="operation-form">
+      <label for="customerName">Nombre del cliente</label>
+      <input id="customerName" maxlength="36" autocomplete="off" value="${esc(current)}">
+      <p>${a?.tableId ? 'La cuenta dejará de ocupar esta mesa.' : 'Puedes cobrar esta cuenta en otro turno.'}</p>
+      <button class="btn primary" data-act="saveName">${a ? 'Guardar nombre' : 'Capturar productos'}</button>
+      <button class="btn quiet" data-act="closeModal">Volver</button></div>`);
+  }
   if (S.modal === 'mesa') {
     const ocupadas = mesasOcupadas(S.estado.accounts);
     const t = S.draft.target;
     return sheet('¿Para qué mesa?', `<div class="mesa-grid">
       <button class="llevar ${t && t.kind === 'llevar' ? 'on' : ''}" data-act="setLlevar">Para llevar</button>
-      ${MESAS.map((m) => {
+      <button class="llevar" data-act="nameAccount">Cuenta a nombre</button>
+      ${S.plan.tables.map(({ id: m, name }) => {
         const on = t && t.kind === 'mesa' && t.n === m;
-        return `<button class="${on ? 'on' : ocupadas.has(m) ? 'busy' : ''}" data-act="setMesa" data-arg="${m}" aria-label="Mesa ${m}">${m}<small>${ocupadas.has(m) ? 'Ocupada' : 'Libre'}</small></button>`;
+        return `<button class="${on ? 'on' : ocupadas.has(m) ? 'busy' : ''}" data-act="setMesa" data-arg="${m}" aria-label="${esc(name)}">${esc(name)}<small>${ocupadas.has(m) ? 'Ocupada' : 'Libre'}</small></button>`;
       }).join('')}
     </div>`);
   }
   if (S.modal === 'mesero') {
     return sheet('¿Quién atiende?', `<div class="list-pick">${MESEROS.map((m) => `<button class="${m === S.mesero ? 'on' : ''}" data-act="setMesero" data-arg="${esc(m)}">${esc(m)}</button>`).join('')}</div>`);
   }
+  if (S.modal === 'mixedCash') {
+    const a = cuentaDe(S, S.pago.folio);
+    return sheet('Pago mixto · ' + a.label, splitPayment(S, a));
+  }
+  if (S.modal === 'cash') {
+    const a = cuentaDe(S, S.pago.folio);
+    return sheet('Efectivo · ' + a.label, cashPayment(S, a));
+  }
+  if (S.modal === 'tip') {
+    const a = cuentaDe(S, S.pago.folio);
+    return sheet((S.pago.cashCents ? 'Pago mixto · ' : 'Tarjeta · ') + a.label, cardPayment(S, a));
+  }
   if (S.modal === 'pago') {
     const a = cuentaDe(S, S.pago.folio);
     if (!a) return '';
     return sheet(`Cobrar ${a.label}`, `<div class="total-pago num">${fmtMXN(accountTotal(a))}</div>
-      <div class="pago-grid">${METODOS.map((m) => `<button class="btn ghost" data-act="pagar" data-arg="${m.id}" ${S.ocupado ? 'aria-disabled="true"' : ''}>${m.label}</button>`).join('')}
+      <div class="pago-grid">${OPCIONES_PAGO.map((m) => `<button class="btn ghost" data-act="pagar" data-arg="${m.id}" ${S.ocupado ? 'aria-disabled="true"' : ''}>${m.label}</button>`).join('')}
       <button class="btn quiet" data-act="closeModal">Volver</button></div>`);
   }
   if (S.modal === 'corte') {
-    return sheet('¿Cerrar el corte de este turno?', `<p>Ya no se podrán enviar comandas en este turno. Después podrás abrir uno nuevo.</p>
+    const pending = abiertas(S);
+    if (pending.length) {
+      const total = pending.reduce((sum,a) => sum + accountTotal(a), 0);
+      return sheet(pending.length === 1 ? 'Queda 1 cuenta abierta' : 'Quedan ' + pending.length + ' cuentas abiertas', `
+        <div class="carry-warning">
+          <div class="carry-total">Pendiente de cobro <strong>${fmtMXN(total)}</strong></div>
+          <div class="carry-list">${pending.map(a => `<div><span>Nº ${a.folio} · ${esc(a.label)}</span><b>${fmtMXN(accountTotal(a))}</b></div>`).join('')}</div>
+          <p>Estas cuentas pasarán al siguiente turno. La venta se registrará cuando se cobren.</p>
+          <button class="btn ghost" data-act="seeOpen">Revisar cuentas</button>
+          <button class="btn primary" data-act="closeCorte" ${S.ocupado ? 'disabled' : ''}>Cerrar turno y conservar cuentas</button>
+          <button class="btn quiet" data-act="closeModal">Volver</button>
+        </div>`);
+    }
+    return sheet('¿Cerrar el corte de este turno?', `<p>Se imprimirá un ticket con el total de propinas en tarjeta de este turno. Después podrás abrir otro turno.</p>
       <div class="sheet-actions"><button class="btn primary" data-act="closeCorte" ${S.ocupado ? 'aria-disabled="true"' : ''}>Sí, cerrar corte</button><button class="btn quiet" data-act="closeModal">Volver</button></div>`);
   }
   return '';

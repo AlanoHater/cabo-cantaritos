@@ -26,14 +26,15 @@ export const EXCLUYENTES = EXCL_PLATOS;
 
 // Supuesto: kiosco compartido, el mesero se elige en el riel y se queda puesto.
 export const MESEROS = ['Carlos', 'Ana', 'Luis', 'María'];
-// Supuesto: cuentas por mesa (1–16) o Para llevar con nombre opcional.
-export const MESAS = Array.from({ length: 16 }, (_, i) => i + 1);
-// Supuesto: se registra el método; sin propina.
+// Supuesto: cuentas por mesa (1–15) o Para llevar con nombre opcional.
+
+// La propina con tarjeta se registra por separado.
 export const METODOS = [
   { id: 'efectivo', label: 'Efectivo' },
   { id: 'tarjeta', label: 'Tarjeta' },
   { id: 'transferencia', label: 'Transferencia' }
 ];
+export const OPCIONES_PAGO = [...METODOS, { id: 'mixto', label: 'Pago mixto' }];
 // Tema noche automático entre estas horas (el dueño fija la hora real).
 export const NOCHE = { desde: 19, hasta: 8 };
 export const RESTAURANTE = 'Cabo Cantaritos';

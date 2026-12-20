@@ -1,15 +1,30 @@
 import { test, expect } from '@playwright/test';
 import { abrir, enviar, estado } from './helpers.js';
 
-test('corte: no cierra con abiertas, cierra al cobrar y abre turno nuevo', async () => {
+test('corte: permite revisar las cuentas pendientes antes de cobrar y cerrar', async () => {
   const { app, w } = await abrir();
   await enviar(w, 3, 'Entradas', 'Guacamole');
   await w.getByRole('button', { name: 'Corte', exact: true }).click();
   await expect(w.locator('.notice.pend')).toContainText('Mesa 3');
-  await expect(w.getByRole('button', { name: /^Cerrar corte/ })).toBeDisabled();
-  await w.getByRole('button', { name: 'Ver por cobrar' }).click();
+  await w.getByRole('button', { name: /^Cerrar corte/ }).click();
+  await expect(w.locator('.carry-total')).toContainText('$120.00');
+  await w.getByRole('button', { name: 'Revisar cuentas' }).click();
   await w.getByRole('button', { name: /^Cobrar · / }).click();
   await w.getByRole('button', { name: 'Efectivo', exact: true }).click();
+  await expect(w.locator('[data-act=confirmCash]')).toBeDisabled();
+  await w.getByRole('button', { name: '$100', exact: true }).click();
+  await expect(w.locator('.cash-change')).toContainText('Falta por recibir');
+  await expect(w.locator('.cash-change')).toContainText('$20.00');
+  await expect(w.locator('[data-act=confirmCash]')).toBeDisabled();
+  await w.locator('[data-arg=back]').click();
+  await w.locator('[data-arg=back]').click();
+  await w.locator('[data-arg=back]').click();
+  for (const key of ['2','0','0','.','5']) await w.locator(`[data-act=paymentKey][data-arg="${key}"]`).click();
+  await expect(w.locator('.cash-change')).toContainText('Cambio a entregar');
+  await expect(w.locator('.cash-change')).toContainText('$80.50');
+  await w.locator('[data-act=confirmCash]').click();
+  await expect(w.locator('#toasts')).toContainText('Cambio $80.50');
+  expect((await estado(w)).accounts[0].receivedCents).toBe(20050);
   await w.getByRole('button', { name: 'Corte', exact: true }).click();
   await expect(w.locator('.kpi.hero')).toContainText('$120.00');
   await expect(w.locator('.metodos')).toContainText('Efectivo');
@@ -24,4 +39,50 @@ test('corte: no cierra con abiertas, cierra al cobrar y abre turno nuevo', async
   const s = await estado(w);
   expect(s.accounts.map((a) => a.folio)).toEqual(['0002']);
   await app.close();
+});
+
+test('cuentas a nombre y de mesa pasan de turno sin duplicar ventas', async () => {
+  const { app, w } = await abrir();
+  const click = (act, arg) => w.locator(arg ? `[data-act="${act}"][data-arg="${arg}"]` : `[data-act="${act}"]`).first().click();
+  try {
+    await enviar(w, 3, 'Entradas', 'Guacamole');
+    await click('nav','dia');
+    await click('nameAccount','0001');
+    await w.locator('#customerName').fill('Rosa');
+    await click('saveName');
+    await expect(w.locator('.detail h3')).toContainText('Rosa');
+    await click('nameAccount');
+    await w.locator('#customerName').fill('Pablo');
+    await click('saveName');
+    await click('cat','Entradas');
+    await w.getByRole('button', { name: /^Guacamole/ }).click();
+    await click('send');
+    await w.locator('.who-btn', { hasText:'Elige mesa' }).waitFor();
+    await click('nav','map');
+    await expect(w.locator('.seat.taken')).toHaveCount(0);
+    await enviar(w, 4, 'Entradas', 'Guacamole');
+    await click('nav','corte');
+    await click('modal','corte');
+    await expect(w.locator('.carry-list')).toContainText('Pablo');
+    await expect(w.locator('.carry-total')).toContainText('$360.00');
+    await click('closeCorte');
+    await click('openTurno');
+    await expect(w.locator('.kpi.hero')).toContainText('$0.00');
+    await click('nav','dia');
+    await expect(w.locator('.account-label small')).toHaveCount(3);
+    await click('cobrar','0001');
+    await click('pagar','efectivo');
+    await click('cashPreset');
+    await click('confirmCash');
+    await click('nav','corte');
+    await click('modal','corte');
+    await click('closeCorte');
+    await click('openTurno');
+    await click('reports');
+    await expect(w.locator('tbody tr')).toHaveCount(1);
+    await expect(w.locator('tbody td').last()).toHaveText('$120.00');
+    const s = await estado(w);
+    expect(s.nextFolio).toBe(4);
+    expect(s.accounts.map(a => a.label)).toEqual(['Cliente · Pablo','Mesa 4']);
+  } finally { await app.close(); }
 });

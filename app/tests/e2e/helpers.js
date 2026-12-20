@@ -2,12 +2,13 @@
 import { _electron as electron } from '@playwright/test';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 
-export async function abrir(extraEnv = {}) {
+export async function abrir(extraEnv = {}, view = 'comanda') {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cabo-ui-'));
   const env = { ...process.env, CABO_DATA_DIR: path.join(base, 'datos'), CABO_BACKUP_DIR: path.join(base, 'respaldos'), CABO_PRINTER: 'fake', ...extraEnv };
   const app = await electron.launch({ args: ['.'], env });
   const w = await app.firstWindow();
   await w.waitForSelector('.rail');
+  if (view === 'comanda') await w.getByRole('button', { name: 'Comanda', exact: true }).click();
   return { app, w };
 }
 

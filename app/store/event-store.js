@@ -64,8 +64,16 @@ export function openStore(file) {
       const r = selActual.get();
       return r ? { id: r.id, folioStart: r.folioStart, openedAt: r.openedAt } : null;
     },
-    openTurno({ folioStart, at }) {
-      return Number(insTurno.run(folioStart, at).lastInsertRowid);
+    openTurno({ folioStart, at, openingEvent }) {
+      // Un turno nuevo y su saldo pendiente siempre se guardan juntos.
+      return enTransaccion(() => {
+        const id = Number(insTurno.run(folioStart, at).lastInsertRowid);
+        if (openingEvent) {
+          const e = openingEvent;
+          insEvento.run(id, e.id, e.commandId, e.version, e.type, e.at, JSON.stringify(e));
+        }
+        return id;
+      });
     },
     // Copia consistente aunque haya escrituras en WAL. La ruta va como literal SQL: se duplican las comillas.
     vacuumInto(file) {

@@ -1,7 +1,8 @@
 // Servicio del POS: une el núcleo (decide/apply) con el almacén y la impresora.
 // Orden de un envío: decide → guardar eventos + trabajos (una transacción) → apply → imprimir.
 // Ningún ticket sale de un comando que no esté en disco.
-import { initialState, decide, apply, replay } from '../domain/ledger.js';
+import { displayAccount, defaultLayout } from '../domain/layout.js';
+import { accountTotal, paymentSummary, initialState, decide, apply, replay } from '../domain/ledger.js';
 import { buildTickets as buildTicketsReal } from '../domain/routing.js';
 import { printInSeries } from '../domain/print-series.js';
 import { instalarPrintJobs } from '../store/print-jobs.js';
@@ -10,7 +11,7 @@ import { instalarPrintJobs } from '../store/print-jobs.js';
 const POR_ATENDER = ['pendiente', 'incierto', 'fallido', 'no_intentado'];
 
 export function createPosService({
-  store, catalogMap, printOne, clock, folioStart = 1,
+  store, catalogMap, printOne, clock, folioStart = 1, getLayout = () => defaultLayout,
   order = ['barra', 'cocina'], buildTickets = buildTicketsReal, printTimeoutMs = 15000
 }) {
   const jobs = instalarPrintJobs(store);
@@ -47,9 +48,16 @@ export function createPosService({
   }
 
   function ticketsDe(cmd, events) {
+    if (cmd.type === 'CloseCorte') {
+      const { tips } = paymentSummary(state.accounts.values());
+      const folio = 'T' + turno.id;
+      const header = { folio, label: 'Turno ' + turno.id, time: cmd.at.slice(0,16).replace('T',' ') };
+      const ticket = { dest: 'propinas', header, tips };
+      return [{ id: cmd.commandId + ':propinas', folio, dest: ticket.dest, ticket }];
+    }
     const sent = events.find((e) => e.type === 'ItemsSent');
     const opened = events.find((e) => e.type === 'AccountOpened');
-    const label = opened ? opened.label : state.accounts.get(sent.folio).label;
+    const label = displayAccount(opened ? { ...opened, estado: 'abierta' } : state.accounts.get(sent.folio), getLayout()).label;
     const tickets = buildTickets({
       label, folio: sent.folio, mesero: cmd.draft.mesero, time: cmd.at.slice(11, 16),
       lines: cmd.draft.lines, catalogMap, order, extra: opened ? undefined : 'agregado'
@@ -70,13 +78,24 @@ export function createPosService({
       return { state, pendientes: jobs.jobsByEstado(POR_ATENDER) };
     },
 
+    receipt(folio) {
+      return enFila(async () => {
+        const a = state.accounts.get(folio);
+        if (!a || !a.lines.length) throw new Error('Cuenta sin artículos');
+        const ticket = { dest: 'cuenta', items: a.lines, total: accountTotal(a), cashCents: a.cashCents, tipCents: a.tipCents, tipBasisPoints: a.tipBasisPoints, discount: a.discount || 0,
+          header: { label: displayAccount(a, getLayout()).label, folio, mesero: a.mesero, time: clock().slice(11, 16) } };
+        const [result] = await printInSeries([ticket], printOne, { timeoutMs: printTimeoutMs });
+        return result;
+      });
+    },
+
     async execute(cmd) {
       listo();
       const c = { ...cmd, at: cmd.at || clock() };
-      const r = decide(state, c, { catalogMap });
+      const r = decide(state, c, { catalogMap, layout: getLayout() });
       if (r.error) return r;
       if (r.events.length === 0) return { ok: true, events: [], jobs: jobs.jobsByCommand(c.commandId) };
-      const nuevos = c.type === 'SendDraft' ? ticketsDe(c, r.events) : [];
+      const nuevos = ['SendDraft', 'CloseCorte'].includes(c.type) ? ticketsDe(c, r.events) : [];
       store.appendCommand({ turnoId: turno.id, events: r.events, jobs: nuevos });
       state = r.events.reduce(apply, state);
       if (nuevos.length) await enFila(() => imprimir(nuevos));
@@ -117,8 +136,16 @@ export function createPosService({
       if (!state.corteCerrado) return { error: 'corte_abierto' };
       const at = clock();
       const folio = state.nextFolio;
-      turno = { id: store.openTurno({ folioStart: folio, at }), folioStart: folio, openedAt: at };
-      state = initialState(folio);
+      const accounts = [...state.accounts.values()].filter(a => a.estado === 'abierta');
+      const commandId = 'carry:' + turno.id;
+      const openingEvent = accounts.length ? {
+        id: commandId + ':0', commandId, at, version: 1, type: 'AccountsCarried', accounts
+      } : null;
+      const next = initialState(folio);
+      const nextState = openingEvent ? apply(next, openingEvent) : next;
+      const id = store.openTurno({ folioStart: folio, at, openingEvent });
+      turno = { id, folioStart: folio, openedAt: at };
+      state = nextState;
       return { ok: true };
     }
   };

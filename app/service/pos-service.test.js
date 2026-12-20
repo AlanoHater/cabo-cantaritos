@@ -1,3 +1,4 @@
+import { renderTicketHtml } from '../domain/ticket.js';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { createPosService } from './pos-service.js';
@@ -180,4 +181,69 @@ test('resolveJob saca el ticket de pendientes', async () => {
   assert.deepEqual(svc.pendientes(), []);
   assert.deepEqual(svc.resolveJob('nada'), { error: 'ticket_inexistente' });
   store.close();
+});
+
+test('cierre suma solo propinas de tarjeta y mixto, sin duplicar al reintentar', async () => {
+  const imp = impresora();
+  const file = tmpFile();
+  const { store, svc } = servicio(file, imp);
+  svc.boot();
+  await svc.execute(send('uno'));
+  const mixed = { type: 'PayAccount', folio: '0001', method: 'mixto', commandId: 'pago', cashCents: 32000, tipBasisPoints: 1500 };
+  for (const cashCents of [0, -1, 82000, 82001, 0.5]) {
+    assert.equal((await svc.execute({ ...mixed, cashCents })).error, 'reparto_invalido');
+  }
+  const payment = await svc.execute(mixed);
+  assert.equal(payment.events[0].tipCents, 7500);
+  await svc.execute({ type: 'Undo', commandId: 'undo', token: payment.undo });
+  assert.equal(svc.state().accounts.get('0001').cashCents, undefined);
+  await svc.execute({ ...mixed, commandId: 'otra' });
+  await svc.execute(send('dos'));
+  await svc.execute({ type: 'PayAccount', folio: '0002', method: 'tarjeta', tipBasisPoints: 1000, commandId: 'p2' });
+  imp.fallar.add('propinas');
+  const close = { type: 'CloseCorte', commandId: 'cerrar' };
+  const result = await svc.execute(close);
+  assert.equal(result.jobs[0].estado, 'fallido');
+  const ticket = result.jobs[0].ticket;
+  assert.equal(ticket.tips, 15700);
+  assert.deepEqual(renderTicketHtml(ticket).match(/\$[\d,.]+/g), ['$157.00']);
+  await svc.execute(close);
+  assert.equal(imp.log.filter(d => d === 'propinas').length, 1);
+  store.close();
+  const next = servicio(file, imp);
+  assert.equal(next.svc.boot().pendientes[0].ticket.tips, 15700);
+  imp.fallar.clear();
+  assert.equal((await next.svc.retryJob(result.jobs[0].id)).estado, 'impreso');
+  assert.deepEqual(next.svc.pendientes(), []);
+  next.store.close();
+});
+
+test('una cuenta pendiente sobrevive al reinicio antes y después del cambio de turno', async () => {
+  const file = tmpFile();
+  const imp = impresora();
+  const first = servicio(file, imp);
+  first.svc.boot();
+  await first.svc.execute(send('pedido'));
+  const before = first.svc.state();
+  const close = { type: 'CloseCorte', commandId: 'cierre', confirmedVersion: before.version };
+  await first.svc.execute({ type: 'NameAccount', commandId: 'nombre', folio: '0001', name: 'Pedro' });
+  assert.equal((await first.svc.execute(close)).error,'cuentas_abiertas');
+  const account = first.svc.state().accounts.get('0001');
+  await first.svc.execute({ ...close, confirmedVersion: first.svc.state().version });
+  first.store.close();
+  const second = servicio(file, imp);
+  second.svc.boot();
+  const pay = { type: 'PayAccount', commandId: 'pago', folio: '0001', method: 'efectivo' };
+  assert.equal((await second.svc.execute(pay)).error,'corte_cerrado');
+  assert.equal(second.svc.openTurno().ok,true);
+  second.store.close();
+  const third = servicio(file, imp);
+  const { state } = third.svc.boot();
+  assert.deepEqual(state.accounts.get('0001'), { ...account, carried: true });
+  assert.equal(state.nextFolio,2);
+  assert.deepEqual(imp.log,['barra','cocina','propinas']);
+  await third.svc.execute(send('extra', D5, { addTo:'0001' }));
+  assert.equal(third.svc.state().accounts.get('0001').lines.length,4);
+  assert.equal((await third.svc.execute(pay)).ok,true);
+  third.store.close();
 });

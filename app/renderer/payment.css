@@ -1,0 +1,31 @@
+.card-payment { display:grid; grid-template-columns:360px 350px; gap:32px }
+.tip-summary, .tip-pad { display:flex; flex-direction:column; gap:12px }
+.tip-line, .drawer-out { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:20px }
+.tip-summary .tip-line { padding:6px 0 }
+.tip-charge { border-top:1px solid var(--borde); padding:18px 0 6px; font-size:19px }
+.tip-charge strong { display:block; font-size:42px; margin-top:6px }
+.drawer-out { background:var(--pend-bg); color:var(--pend); border-radius:10px; padding:16px; margin-bottom:auto }
+.tip-summary .btn { height:64px }
+.tip-summary .quiet { height:46px }
+.tip-pad output { font-size:34px; font-weight:700 }
+.tip-presets, .tip-keys { display:grid; gap:8px; grid-template-columns:repeat(3,1fr) }
+.tip-presets { grid-template-columns:1.65fr repeat(3,1fr) }
+.tip-pad button { text-align:center; border:1px solid var(--control); background:var(--blanco); border-radius:10px; height:48px }
+.tip-pad button.on, .tip-pad button:active { color:var(--botella-ink); background:var(--botella) }
+.tip-keys button { font-size:26px; font-weight:600; height:69px }
+.tip-keys button:last-child { font-size:18px }
+.tips-divider { border-top:1px solid var(--borde); margin-top:6px }
+.corte .metodos { overflow:auto }
+.reports .payment-totals { font-size:17px; flex-wrap:wrap }
+.reports .payment-totals span { display:grid; gap:5px }
+.reports .payment-totals small { font-size:15px; font-weight:400 }
+.cash-presets { display:grid;grid-template-columns:1.2fr repeat(4,1fr);gap:6px }
+.cash-change { background:var(--pend-bg);color:var(--pend);padding:20px;border-radius:12px;margin:10px 0 auto;font-size:21px }
+.cash-change.ready { background:var(--ok-bg); color:var(--ok) }
+.cash-change strong { display:block;margin-top:6px;font-size:clamp(30px,3vw,46px);overflow-wrap:anywhere }
+.tip-pad output { overflow-wrap:anywhere;min-width:0 }
+.tip-summary .btn:disabled { cursor:default;opacity:.6 }
+.cash-presets button:disabled { opacity:.42; cursor:default }
+.corte .pend-list { max-height:132px; overflow:auto; margin:0 }
+.corte .banner { flex-direction:row; align-items:center; justify-content:space-between }
+.corte .banner .btn { padding:0 14px; height:48px }
