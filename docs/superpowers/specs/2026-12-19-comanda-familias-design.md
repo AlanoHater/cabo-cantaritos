@@ -88,7 +88,8 @@ Tomada del menú impreso: carbón, títulos condensados en mayúsculas, renglone
 ## Preguntas abiertas para el cliente
 
 - Precios de Litros (AMF, Long Island, Palomas, Margaritas, Cubas) y Micheladas LT.
-- El renglón de Tequila debajo de Herradura Ultra ($165/$420/$1,790/$100) y si la columna sigue.
-- Confirmar Reserva de la Familia Añejo Cristalino shot ($310) y Bushmills 10 shot ($150).
+- El renglón de Tequila debajo de Herradura Ultra ($165/$420/$1,790/$100): su nombre queda fuera
+  de la foto. ¿Sigue la columna? (Herradura, Reserva Añejo Cristalino y Bushmills 10 ya se
+  resolvieron con la foto; ver el encabezado de `domain/menu-cantaritos.js`.)
 - ¿Los shots y la cerveza van en "Licores y cerveza"?
 - ¿Usan comensales para dividir la cuenta? ¿Qué hace "Modificador" en su operación?

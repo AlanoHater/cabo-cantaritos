@@ -1,12 +1,14 @@
 // Menú de licores / cantaritos de Cabo Cantaritos.
 // Transcrito de las fotos del menú impreso (2026-12-19) por tres lecturas independientes que
 // coincidieron en todos los precios; los desacuerdos se revisaron a mano.
-// ⚠ VERIFICAR con el dueño:
-//   - `check: true` = renglón al pie de la foto, inclinado (Herradura) o con una marca encima
-//     (Reserva Familia Añejo Cristalino, shot) o tapado en parte en la foto (Bushmills 10, shot $150).
-//     Se asignó siguiendo las franjas rayadas.
-//   - La columna de TEQUILA sigue abajo de Herradura Ultra: hay al menos un renglón más
-//     ($165 / $420 / $1,790 / $100) cuyo nombre no sale en la foto. NO se incluyó.
+// Revisado a mano (2026-12-19) donde la foto se leía mal:
+//   - Herradura Plata/Rep/Ultra: renglones inclinados al pie. Se asignan contando en orden desde
+//     arriba (nombre n ↔ fila de precios n; en José Cuervo Especial van alineados).
+//   - Reserva Familia Añejo Cristalino, shot $310: la marca es un rayón sobre el "$"; las cifras se leen.
+//   - Bushmills 10, shot $150: el último dígito está velado. Se lee "$15_"; todos los precios terminan
+//     en 0 o 5 y el shot de los demás whiskies es ~6.5 % de la botella ($2,290 → $150).
+// ⚠ VERIFICAR con el dueño: la columna de TEQUILA sigue abajo de Herradura Ultra. Hay al menos un
+//   renglón más ($165 / $420 / $1,790 / $100) cuyo nombre queda fuera de la foto. NO se incluyó.
 // Columnas: CH, MED, GDE (cantarito), SHOT, y BOTELLA solo en whisky. null = no se ofrece.
 // Los nombres se abrevian solo para caber en el botón ("Trad.", "Reserva Familia", sin "Tequila").
 export const BAR_MENU = (function () {
@@ -47,7 +49,7 @@ export const BAR_MENU = (function () {
         T('Reserva Familia Platino', 285, 755, 2720, 185),
         T('Reserva Familia Reposado', 305, 810, 3150, 200),
         T('Reserva Familia Extra Añejo', 590, 1475, 6990, 430),
-        T('Reserva Familia Añejo Cristalino', 420, 1050, 4990, 310, { check: true }),
+        T('Reserva Familia Añejo Cristalino', 420, 1050, 4990, 310),
         T('Patrón Silver', 220, 570, 2270, 160),
         T('Patrón Reposado', 240, 605, 2420, 170),
         T('Clase Azul Blanco', 560, 1400, 6990, 400),
@@ -65,9 +67,9 @@ export const BAR_MENU = (function () {
         T('7 Leguas Reposado', 240, 605, 2420, 170),
         T('Hornitos Plata', 150, 365, 1590, 95),
         T('Hornitos Reposado', 155, 385, 1690, 100),
-        T('Herradura Plata', 205, 515, 2290, 140, { check: true }),
-        T('Herradura Reposado', 215, 555, 2490, 145, { check: true }),
-        T('Herradura Ultra', 285, 785, 2920, 190, { check: true })
+        T('Herradura Plata', 205, 515, 2290, 140),
+        T('Herradura Reposado', 215, 555, 2490, 145),
+        T('Herradura Ultra', 285, 785, 2920, 190)
       ] },
       { key: 'mezcal', name: 'Mezcal', items: [
         T('400 Conejos Joven', 185, 465, 1890, 130),
@@ -117,7 +119,7 @@ export const BAR_MENU = (function () {
         T('Macallan 12', null, null, null, 290, { botella: 4490 }),
         T('Glenfiddich 12', null, null, null, 210, { botella: 3190 }),
         T('Bushmills Black Bush', null, null, null, 125, { botella: 1890 }),
-        T('Bushmills 10', null, null, null, 150, { botella: 2290, check: true }),
+        T('Bushmills 10', null, null, null, 150, { botella: 2290 }),
         T('Jack Daniel\'s', null, null, null, 110, { botella: 1690 }),
         T('Jack Daniel\'s Honey', null, null, null, 110, { botella: 1690 }),
         T('Jack Daniel\'s Apple', null, null, null, 110, { botella: 1690 }),
