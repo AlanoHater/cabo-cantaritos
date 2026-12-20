@@ -6,8 +6,7 @@
 // Nachos [ahora "naturales", con variantes aparte], P-023 Refrescos, P-036 Carajillo); el resto del
 // menú viejo se retiró. P-026 (Limonada) se retiró: "Limonada / Naranjada" es otro producto (P-086).
 // Siguiente ID libre: P-087.
-// ⚠ Sin precio en el menú (solo "desde"), por eso NO están: Litros (AMF, Long Island, Palomas,
-//   Margaritas, Cubas; desde $160) y Micheladas de litro (desde $135). Pedir precios al dueño.
+// Litros y Micheladas LT ("desde $160" / "desde $135") no se cargan: decisión del dueño (2026-12-19).
 // `dest` explícito solo donde difiere del destino por categoría (barCats → barra, resto → cocina).
 export const KITCHEN = {
   barCats: ['Cerveza', 'Otros', 'Promos'],

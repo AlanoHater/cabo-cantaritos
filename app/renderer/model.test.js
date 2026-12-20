@@ -105,6 +105,8 @@ test('menú real: precios cotejados con la foto', () => {
   assert.deepEqual(['ch', 'med', 'gde', 'shot'].map((s) => pesos('C-tequila-jose-cuervo-especial-' + s)), [135, 325, 1390, 80]);
   assert.deepEqual(['ch', 'med', 'gde', 'shot'].map((s) => pesos('C-mezcal-400-conejos-joven-' + s)), [185, 465, 1890, 130]);
   assert.equal(pesos('C-whisky-macallan-12-botella'), 4490);
+  assert.deepEqual(['ch', 'med', 'gde', 'shot'].map((s) => pesos('C-tequila-antiguo-herradura-' + s)), [165, 420, 1790, 100]);
+  assert.equal(sub('ch', 'tequila').items.length, 48);
   assert.equal(M.get('C-whisky-macallan-12-botella').name, 'Botella · Macallan 12');
   assert.equal(pesos('P-081'), 495);   // Jagerbombs ×6
   assert.ok(CATALOGO.every((p) => p.priceCents > 0));

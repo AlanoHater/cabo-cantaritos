@@ -35,12 +35,12 @@ test('cambiar de talla conserva el licor; una familia que no lo tiene muestra su
   await app.close();
 });
 
-test('una subfamilia sin productos (Litros: el menú no trae precios) no se puede abrir', async () => {
+test('una familia con un solo tipo (Promociones) va directo a sus productos', async () => {
   const { app, w } = await abrir();
   await ir(w, 'Promociones');
-  await expect(boton(w, 'Litros')).toBeDisabled();
-  await expect(boton(w, 'Litros')).toContainText('Aún no hay productos');
-  await ir(w, 'Shots');
+  await expect(w.locator('.tipos')).toHaveCount(0);
+  await expect(w.locator('.miga')).toHaveCount(0);
+  await expect(w.locator('.ruta h2')).toHaveText('Promociones');
   await expect(w.getByRole('button', { name: /^Jagerbombs ×6/ })).toContainText('$495');
   await app.close();
 });

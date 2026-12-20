@@ -12,13 +12,14 @@ export const FAMILIAS = [
   { id: 'gde', label: 'Cantaritos', tam: 'GDE', subs: SUBS_CANTARITO },
   { id: 'licores', label: 'Licores y cerveza', subs: ['tequila', 'mezcal', 'rvg', 'sabores', 'whisky', 'cerveza'] },
   { id: 'alimentos', label: 'Alimentos y sin alcohol', subs: ['comida', 'otros'] },
-  // Litros y Micheladas LT están en el menú solo con "desde": quedan vacías hasta tener precios.
-  { id: 'promos', label: 'Promociones', subs: ['shots', 'litros', 'micheladas'] }
+  // Una sola subfamilia: la comanda va directo a los productos, sin tarjetas. Litros y Micheladas LT
+  // no se venden por aquí (decisión del dueño, 2026-12-19: se ignora lo que dice "desde").
+  { id: 'promos', label: 'Promociones', subs: ['shots'] }
 ];
 export const SUBFAMILIAS = {
   tequila: 'Tequila', mezcal: 'Mezcal', rvg: 'Ron Vodka Gin', sabores: 'Sabores', whisky: 'Whisky',
   cerveza: 'Cerveza', comida: 'Comida y snacks', otros: 'Otros',
-  shots: 'Shots', litros: 'Litros', micheladas: 'Micheladas LT'
+  shots: 'Shots'
 };
 
 // Dónde aparece cada producto en la comanda: { fam, sub } con claves de FAMILIAS / SUBFAMILIAS.

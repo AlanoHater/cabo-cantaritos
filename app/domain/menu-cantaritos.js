@@ -7,8 +7,8 @@
 //   - Reserva Familia Añejo Cristalino, shot $310: la marca es un rayón sobre el "$"; las cifras se leen.
 //   - Bushmills 10, shot $150: el último dígito está velado. Se lee "$15_"; todos los precios terminan
 //     en 0 o 5 y el shot de los demás whiskies es ~6.5 % de la botella ($2,290 → $150).
-// ⚠ VERIFICAR con el dueño: la columna de TEQUILA sigue abajo de Herradura Ultra. Hay al menos un
-//   renglón más ($165 / $420 / $1,790 / $100) cuyo nombre queda fuera de la foto. NO se incluyó.
+// Cotejado (2026-12-19) con fotos completas de Tequila y de Mezcal / Ron-Vodka-Gin / Sabores: tres
+//   lecturas independientes coinciden en todo. Antiguo Herradura cierra Tequila (48 renglones).
 // Columnas: CH, MED, GDE (cantarito), SHOT, y BOTELLA solo en whisky. null = no se ofrece.
 // Los nombres se abrevian solo para caber en el botón ("Trad.", "Reserva Familia", sin "Tequila").
 export const BAR_MENU = (function () {
@@ -69,7 +69,8 @@ export const BAR_MENU = (function () {
         T('Hornitos Reposado', 155, 385, 1690, 100),
         T('Herradura Plata', 205, 515, 2290, 140),
         T('Herradura Reposado', 215, 555, 2490, 145),
-        T('Herradura Ultra', 285, 785, 2920, 190)
+        T('Herradura Ultra', 285, 785, 2920, 190),
+        T('Antiguo Herradura', 165, 420, 1790, 100)
       ] },
       { key: 'mezcal', name: 'Mezcal', items: [
         T('400 Conejos Joven', 185, 465, 1890, 130),

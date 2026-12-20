@@ -75,7 +75,9 @@ export function viewComanda(S, CAT, NAV) {
     if (u) porFam[u.fam] = (porFam[u.fam] || 0) + l.qty;
   }
   const fam = NAV.find((f) => f.id === S.fam) || NAV[0];
-  const sub = fam.subs.find((s) => s.key === S.sub) || null;
+  // Con un solo tipo no hay nada que elegir: se entra directo a sus productos.
+  const unico = fam.subs.length === 1;
+  const sub = fam.subs.find((s) => s.key === S.sub) || (unico ? fam.subs[0] : null);
   const nombreFam = fam.tam ? `${fam.label} ${fam.tam}` : fam.label;
 
   // Solo texto: la talla grande ya distingue CH/MED/GDE, y el color está reservado para estados.
@@ -113,7 +115,7 @@ export function viewComanda(S, CAT, NAV) {
         </button>`;
     }).join('');
     const vacio = `<div class="empty"><b>Aún no hay ${esc((sub ? sub.label : fam.label).toLowerCase())}</b><span>Cuando se agreguen al menú, aparecen aquí.</span></div>`;
-    const ruta = sub
+    const ruta = sub && !unico
       ? `<div class="ruta"><button class="miga" data-act="sub" data-arg="" aria-label="Volver a ${esc(nombreFam)}"><span aria-hidden="true">‹</span>${esc(nombreFam)}</button><h2>${esc(sub.label)}</h2></div>`
       : `<div class="ruta"><h2>${esc(nombreFam)}</h2></div>`;
     contenido = `${ruta}<div class="grid">${botones || vacio}</div>`;
